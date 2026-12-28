@@ -189,3 +189,9 @@ button.fare { border-color: var(--rod); color: var(--rod); }
 .tabell thead th { color: var(--dempet); font-size: 15px; font-weight: 500; }
 .tabell :is(th, td):nth-child(n + 2) { width: 70px; text-align: right; }
 .tabell tfoot :is(th, td) { border-top: 1.5px solid var(--tekst); border-bottom: 0; font-weight: 700; }
+
+/* Varsel om oppdatering */
+dialog { width: min(400px, calc(100% - 40px)); padding: 24px; border: 0; border-radius: 16px; background: var(--bakgrunn); color: var(--tekst); }
+dialog::backdrop { background: rgb(34 48 42 / 0.55); }
+dialog h2 { margin: 0 0 8px; padding: 0; border: 0; font-size: 22px; }
+dialog p { margin: 0 0 20px; }

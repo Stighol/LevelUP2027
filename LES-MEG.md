@@ -13,6 +13,14 @@ Alt kjører på telefonen. Ingen server, ingen innlogging, og dataene forlater a
 | `style.css` | Farger og utseende |
 | `sw.js` | Gjør at appen virker uten nett. Ny fil i appen? Legg den til i lista her. |
 
+## Varsle om en oppdatering
+
+Rediger `varsel.json`:
+
+- `"aktiv": true` slår varselet på, `false` slår det av.
+- `"dato"` er dagen oppdateringen kommer, skrevet som `2027-01-15`. Varselet stopper av seg selv etter den.
+- `"melding"` kan stå tom. Da brukes en ferdig tekst. Skriver du noe, vises det i stedet.
+
 ## Prøve på PC-en
 
     python -m http.server 8000

@@ -19,6 +19,12 @@
   <div id="topp" style="flex-shrink: 0"></div>
   <div class="innhold"><main id="innhold"></main></div>
   <div id="beskjed" role="status"></div>
+  <dialog id="varsel" aria-labelledby="varseltittel">
+    <h2 id="varseltittel">Oppdatering på vei</h2>
+    <p id="varseltekst"></p>
+    <button class="bred" data-gjor="kopi">Ta kopi nå</button>
+    <button class="lys" data-gjor="lukkVarsel">Senere</button>
+  </dialog>
   <nav class="meny" id="meny" aria-label="Hovedmeny"></nav>
   <noscript>LevelUP trenger JavaScript for å virke.</noscript>
   <script type="module" src="app.js"></script>

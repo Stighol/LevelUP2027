@@ -109,7 +109,8 @@ const knapper = {
     lyd: document.querySelector("[name=lyd]").checked,
     effekter: document.querySelector("[name=effekter]").checked,
   } }),
-  kopi: () => taKopi(),
+  kopi: () => { $("varsel").close(); return taKopi(); },
+  lukkVarsel: () => $("varsel").close(),
   hentKopi: () => $("kopifil").click(),
   slettAlt: async () => {
     if (!confirm("Slette alle oppgaver, XP og målinger? Dette kan ikke angres.")) return;
@@ -192,7 +193,7 @@ async function taKopi() {
   const fil = new File([JSON.stringify({ ...data, sisteKopi: R.iDag() })], navn, { type: "application/json" });
   if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [fil] })) {
     try { await navigator.share({ files: [fil] }); } // iPhone: velg «Arkiver i Filer»
-    catch (e) { if (e.name === "AbortError") return; lastNed(fil); }
+    catch (e) { if (e.name === "AbortError") return; lastNed(fil); } // avbrutt: ikke regn det som en kopi
   } else lastNed(fil);
   await lagre((d) => { d.sisteKopi = R.iDag(); });
   beskjed("Kopien er laget. Ta vare på fila et annet sted enn på telefonen.");
@@ -214,6 +215,28 @@ async function leggInnKopi(fil) {
   visning.side = "idag";
   await lagre(() => ny);
   beskjed("Kopien er lagt inn.", () => foer);
+}
+
+// ---------- Varsel om oppdatering ----------
+// Styres fra varsel.json. Vises én gang om dagen til brukeren har tatt kopi, eller datoen er passert.
+
+async function sjekkVarsel() {
+  let varsel;
+  try { varsel = await (await fetch("varsel.json", { cache: "no-cache" })).json(); }
+  catch (e) { return console.warn("Fikk ikke lest varsel.json", e); } // feil i fila skal aldri stoppe appen
+  const { aktiv, dato, melding } = varsel ?? {}, dag = R.iDag();
+  if (aktiv !== true || visning.installer || $("varsel").open) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dato)) return console.warn("Datoen i varsel.json må skrives som 2027-01-15");
+  if (dato < dag) return;
+
+  const nokkel = `varsel-${dato}`;
+  const { forst = dag, sist } = JSON.parse(localStorage.getItem(nokkel) ?? "{}");
+  if (sist === dag || (sist && data.sisteKopi >= forst)) return;
+  localStorage.setItem(nokkel, JSON.stringify({ forst, sist: dag }));
+
+  $("varseltekst").textContent = melding
+    || `Det kommer en oppdatering av LevelUP ${R.langDato(dato)}. Ta en sikkerhetskopi før det, så er du trygg på at ingenting går tapt.`;
+  $("varsel").showModal();
 }
 
 // ---------- Hjelp til å installere ----------
@@ -245,19 +268,20 @@ document.addEventListener("change", (e) => {
   if (e.target.id === "kopifil" && e.target.files[0]) leggInnKopi(e.target.files[0]).catch(visFeil).finally(() => { e.target.value = ""; });
 });
 
-// Ny dag klokka 04: sjekkes når appen åpnes, og hvert minutt mens den er framme
-async function sjekkDag() {
-  if (document.hidden || !vistDag || vistDag === R.iDag()) return;
-  visning.valgt = R.iDag();
-  await lagre();
-}
-document.addEventListener("visibilitychange", () => sjekkDag().catch(visFeil));
-setInterval(() => sjekkDag().catch(visFeil), 60000);
+// Ny dag klokka 04: da lastes appen på nytt, og henter samtidig nyeste utgave
+const nyDag = () => !document.hidden && vistDag && vistDag !== R.iDag();
+
+document.addEventListener("visibilitychange", () => {
+  if (nyDag()) location.reload();
+  else if (!document.hidden && data) sjekkVarsel().catch(console.warn);
+});
+setInterval(() => { if (nyDag()) location.reload(); }, 60000);
 
 try {
   data = await endre();
   tegn();
   navigator.storage?.persist?.(); // ber telefonen om ikke å rydde bort dataene
+  sjekkVarsel().catch(console.warn);
 } catch (e) {
   console.error(e);
   $("innhold").innerHTML = "<p>Appen får ikke lagret på denne enheten. Er nettleseren i privat modus? Åpne den i et vanlig vindu.</p>";
