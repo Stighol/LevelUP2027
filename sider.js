@@ -1,0 +1,176 @@
+// Lager HTML-en til hver side. Ingenting lagres her, det skjer i app.js.
+import * as R from "./regler.js";
+import { tegnHus } from "./hus.js";
+
+// Gjør tekst fra brukeren trygg å vise. Bruk denne på ALT brukeren har skrevet.
+export const trygg = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const sum = (liste) => liste.reduce((n, x) => n + x.xp, 0);
+const stor = (t) => t[0].toUpperCase() + t.slice(1);
+const hvis = (test, html) => (test ? html : "");
+const tittel = (t) => `<div class="tittel"><h1>${t}</h1></div>`;
+
+const TEGNINGER = {
+  idag: ["I dag", "M3.5 11 L12 4 L20.5 11 M6 9.5 V20 H18 V9.5 M10 20 V14.5 H14 V20"],
+  kalender: ["Kalender", "M5 5 H19 A1 1 0 0 1 20 6 V19 A1 1 0 0 1 19 20 H5 A1 1 0 0 1 4 19 V6 A1 1 0 0 1 5 5 Z M4 10 H20 M8 3 V7 M16 3 V7"],
+  maal: ["Mål", "M4 4 V20 H20 M7.5 15 L11 11 L14 13.5 L19 7.5"],
+  faste: ["Faste", "M4 11 V9.5 A3.5 3.5 0 0 1 7.5 6 H19 M16 3 L19 6 L16 9 M20 13 V14.5 A3.5 3.5 0 0 1 16.5 18 H5 M8 15 L5 18 L8 21"],
+  innstillinger: ["Innstillinger", "M4 7 H11 M17 7 H20 M4 17 H7 M13 17 H20 M14 4.5 V9.5 M10 14.5 V19.5"],
+};
+export const meny = (side) => Object.entries(TEGNINGER).map(([id, [navn, d]]) =>
+  `<button data-gjor="side" data-id="${id}" ${hvis(id === side, 'aria-current="page"')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${navn}</button>`).join("");
+
+const prikker = (navn, valg) => `<details class="mer" name="mer">
+  <summary aria-label="Flere valg for ${trygg(navn)}">…</summary>
+  <div class="valg">${valg.map(([gjor, id, tekst, fare]) => `<button data-gjor="${gjor}" data-id="${id}" ${hvis(fare, 'class="slett"')}>${tekst}</button>`).join("")}</div>
+</details>`;
+
+const storrelser = (valgt) => `<fieldset><legend>Hvor mye krever det?</legend>${R.STORRELSER.map((s) =>
+  `<label class="str"><input type="radio" name="storrelse" value="${s.id}" ${hvis(s.id === valgt, "checked")}><span><b>${s.navn}</b>${s.xp} XP<br>${s.hint}</span></label>`).join("")}</fieldset>`;
+
+// ---------- I dag ----------
+
+export function idag(data, { installer, foer }) {
+  const dag = R.iDag(), total = sum(data.fullfort), n = R.finnNivaa(total);
+  const gjort = new Set(data.fullfort.map((f) => f.oppgaveId));
+  const oppgaver = data.oppgaver.filter((o) => !o.skjult && o.dato <= dag);
+  const kopiForfalt = R.dagerMellom(data.sisteKopi ?? data.startet, dag) >= R.DAGER_MELLOM_KOPI;
+  return {
+    topp: `<div class="hus">${tegnHus(n, foer ?? n)}<header><h1>Nivå ${n.nivaa}</h1><p>${n.navn}</p></header></div>`,
+    innhold: `
+    ${hvis(installer, `<div class="boks"><b>Legg appen på Hjem-skjermen først</b>${installer}</div>`)}
+    ${hvis(kopiForfalt && !installer, `<div class="boks"><b>På tide med sikkerhetskopi</b><p>Alt ligger bare på denne telefonen.</p><button class="lys" data-gjor="kopi">Ta kopi nå</button></div>`)}
+    <p class="igjen">${n.ferdig ? "Huset er ferdig" : `${n.igjen} ${n.enhet} til nivå ${n.nivaa + 1}`}</p>
+    <p class="dempet">${n.ferdig ? `${total} XP totalt` : `${n.xp} av ${n.koster} XP på dette nivået`}</p>
+    <h2>I dag, ${R.langDato(dag)}</h2>
+    ${oppgaver.map((o) => {
+      const ferdig = gjort.has(o.id);
+      return `<div class="oppgave ${hvis(ferdig, "ferdig")}">
+        ${hvis(ferdig, '<span class="hake" aria-label="Fullført">✓</span>')}
+        <div class="navn">${trygg(o.navn)}<small>${ferdig ? "Du fikk " : "+"}${o.xp} XP</small></div>
+        ${hvis(!ferdig, `<button data-gjor="fullfor" data-id="${o.id}" aria-label="Fullført: ${trygg(o.navn)}">Fullført</button>`)}
+        ${prikker(o.navn, [
+          ferdig ? ["angre", o.id, "Angre"] : ["utsett", o.id, o.fastId ? "Hopp over i dag" : "Utsett til i morgen"],
+          o.fastId ? ["slettFast", o.fastId, "Slett for godt", true] : ["slett", o.id, "Slett", true],
+        ])}</div>`;
+    }).join("") || '<p class="dempet">Ingen oppgaver i dag. Legg til en under.</p>'}
+    <details class="ny"><summary>Ny oppgave</summary>
+      <form data-skjema="oppgave">
+        <label class="felt" for="navn">Hva skal du gjøre?</label>
+        <input type="text" id="navn" name="navn" maxlength="200" autocomplete="off" placeholder="For eksempel vaske bilen" required>
+        ${storrelser("middels")}<button>Legg til</button>
+      </form>
+    </details>`,
+  };
+}
+
+// ---------- Kalender ----------
+
+export function kalender(data, { valgt }) {
+  const dag = R.iDag(), d = R.tilDato(valgt), forste = valgt.slice(0, 8) + "01";
+  const antall = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  const xp = {};
+  for (const f of data.fullfort) xp[f.dato] = (xp[f.dato] ?? 0) + f.xp;
+  const dager = Array.from({ length: antall }, (_, i) => forste.slice(0, 8) + String(i + 1).padStart(2, "0"));
+  const neste = R.leggTilDager(dager.at(-1), 1), denne = data.fullfort.filter((f) => f.dato === valgt);
+  return {
+    topp: tittel("Kalender"),
+    innhold: `<div class="maaned">
+      <button data-gjor="dato" data-id="${R.leggTilDager(forste, -1).slice(0, 8)}01" aria-label="Forrige måned">‹</button>
+      <b>${stor(R.MAANEDER[d.getMonth()])} ${d.getFullYear()}</b>
+      ${neste <= dag ? `<button data-gjor="dato" data-id="${neste}" aria-label="Neste måned">›</button>` : "<span></span>"}
+    </div>
+    <div class="kalender">
+      ${["Ma", "Ti", "On", "To", "Fr", "Lø", "Sø"].map((u) => `<div class="ukedag">${u}</div>`).join("")}
+      ${"<div></div>".repeat(R.ukedag(forste))}
+      ${dager.map((x, i) => `<button class="rute ${hvis(xp[x], "har-xp")} ${hvis(x === dag, "i-dag")}" data-gjor="dato" data-id="${x}" aria-label="${i + 1}., ${xp[x] ?? 0} XP" ${hvis(x === valgt, 'aria-current="date"')} ${hvis(x > dag, "disabled")}>${i + 1}${hvis(xp[x], `<b>${xp[x]}</b>`)}</button>`).join("")}
+    </div>
+    <p class="dempet">Det uthevede tallet er XP. ${dager.reduce((n, x) => n + (xp[x] ?? 0), 0)} XP denne måneden.</p>
+    <h2>${stor(R.langDato(valgt))}${hvis(denne.length, ` = ${sum(denne)} XP`)}</h2>
+    ${denne.map((f) => `<div class="linje"><span>${trygg(f.navn)}</span><span>+${f.xp} XP</span></div>`).join("") || '<p class="dempet">Ingen XP denne dagen.</p>'}`,
+  };
+}
+
+// ---------- Mål ----------
+
+export function maal(data, { fane }) {
+  const typer = R.MAALINGER.filter((m) => m.id !== "fett" || data.innstillinger.fett);
+  const type = typer.find((m) => m.id === fane) ?? typer[0];
+  const punkter = data.maalinger.filter((m) => m[type.id] != null).map((m) => ({ dato: m.dato, v: m[type.id] })).sort((a, b) => (a.dato < b.dato ? -1 : 1));
+  return {
+    topp: tittel("Mål"),
+    innhold: `<form data-skjema="maaling"><div class="felter">
+      ${typer.map((m) => `<label class="felt">${m.navn}<input type="text" name="${m.id}" inputmode="decimal" autocomplete="off" placeholder="${m.enhet}"></label>`).join("")}
+      </div><button class="bred">Lagre målinger</button></form>
+    <p class="dempet">Fyll inn det du har målt. Du får ${R.XP_FOR_MAALING} XP for å registrere, uansett hva tallet er.</p>
+    <div class="faner">${typer.map((m) => `<button data-gjor="fane" data-id="${m.id}" ${hvis(m === type, 'aria-current="true"')}>${m.navn}</button>`).join("")}</div>
+    ${punkter.length ? graf(punkter, type, type.id === "vekt" ? data.innstillinger.maalvekt : null) : "<p>Ingen målinger ennå. Lagre den første, så kommer grafen her.</p>"}`,
+  };
+}
+
+function graf(punkter, type, maalvekt) {
+  const alle = punkter.map((p) => p.v).concat(maalvekt ?? []);
+  const lav = Math.floor(Math.min(...alle)) - 1, hoy = Math.floor(Math.max(...alle)) + 2;
+  const y = (v) => +(136 - (124 * (v - lav)) / (hoy - lav)).toFixed(1);
+  const forste = punkter[0], siste = punkter.at(-1), dager = R.dagerMellom(forste.dato, siste.dato);
+  const x = (p) => (dager ? +(46 + (286 * R.dagerMellom(forste.dato, p.dato)) / dager).toFixed(1) : 189);
+  const endring = siste.v - forste.v, tegn = endring > 0.04 ? "+" : endring < -0.04 ? "−" : "";
+  return `<div class="siste"><b>${R.visTall(siste.v)} ${type.enhet}</b>${hvis(dager, `<span class="dempet">${tegn}${R.visTall(Math.abs(endring))} ${type.enhet} siden ${R.kortDato(forste.dato)}</span>`)}</div>
+  <svg class="graf" viewBox="0 0 342 170" role="img" aria-label="${type.navn} over tid, siste måling ${R.visTall(siste.v)} ${type.enhet}">
+    ${[lav, (lav + hoy) / 2, hoy].map((v) => `<line x1="40" x2="338" y1="${y(v)}" y2="${y(v)}" stroke="#d9ddd3"/><text x="32" y="${y(v) + 4.5}" text-anchor="end">${String(v).replace(".", ",")}</text>`).join("")}
+    ${hvis(maalvekt, `<line x1="40" x2="338" y1="${y(maalvekt)}" y2="${y(maalvekt)}" stroke="#93483a" stroke-width="1.5" stroke-dasharray="5 4"/><text x="338" y="${y(maalvekt) - 6}" text-anchor="end" style="fill: #93483a">Målvekt</text>`)}
+    <polyline points="${punkter.map((p) => `${x(p)},${y(p.v)}`).join(" ")}" fill="none" stroke="#3f6350" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    ${punkter.map((p) => `<circle cx="${x(p)}" cy="${y(p.v)}" r="${p === siste ? 5.5 : 3}" fill="#3f6350"/>`).join("")}
+    ${hvis(dager, `<text x="40" y="164">${R.kortDato(forste.dato)}</text>`)}<text x="338" y="164" text-anchor="end">${R.kortDato(siste.dato)}</text>
+  </svg>`;
+}
+
+// ---------- Faste ----------
+
+export function faste(data, { endrer }) {
+  const f = data.faste.find((x) => x.id === endrer);
+  const storrelse = R.STORRELSER.find((s) => s.xp === f?.xp)?.id ?? "middels";
+  return {
+    topp: tittel("Faste gjøremål"),
+    innhold: `<p style="margin: 0">Disse kommer av seg selv i dagens liste på dagene du velger.</p>
+    <h2>Gjøremål</h2>
+    ${data.faste.map((x) => `<div class="oppgave"><div class="navn">${trygg(x.navn)}<small>+${x.xp} XP, ${R.dagerSomTekst(x.dager)}</small></div>
+      ${prikker(x.navn, [["endreFast", x.id, "Endre"], ["slettFast", x.id, "Slett for godt", true]])}</div>`).join("") || '<p class="dempet">Ingen faste gjøremål ennå.</p>'}
+    <details class="ny" id="skjema" ${hvis(f, "open")}><summary>${f ? "Endre gjøremål" : "Nytt fast gjøremål"}</summary>
+      <form data-skjema="fast">
+        <label class="felt" for="navn">Hva skal du gjøre?</label>
+        <input type="text" id="navn" name="navn" maxlength="200" autocomplete="off" value="${trygg(f?.navn)}" placeholder="For eksempel ta ut søpla" required>
+        <fieldset class="dager"><legend>Hvilke dager?</legend>
+          ${R.UKEDAGER.map((u, i) => `<label class="dag"><input type="checkbox" name="dager" value="${i}" aria-label="${u}" ${hvis(f?.dager.includes(i), "checked")}><span>${stor(u.slice(0, 2))}</span></label>`).join("")}
+        </fieldset>
+        <div class="snarvei"><button type="button" data-gjor="velgDager" data-id="01234">Mandag til fredag</button><button type="button" data-gjor="velgDager" data-id="0123456">Hver dag</button></div>
+        ${storrelser(storrelse)}<button>${f ? "Lagre endringer" : "Legg til"}</button>
+      </form>
+    </details>`,
+  };
+}
+
+// ---------- Innstillinger ----------
+
+export function innstillinger(data) {
+  const i = data.innstillinger;
+  return {
+    topp: tittel("Innstillinger"),
+    innhold: `<form data-skjema="innstillinger">
+      <label class="felt">Målvekt (kg)<input type="text" name="maalvekt" inputmode="decimal" autocomplete="off" placeholder="Valgfritt" value="${i.maalvekt == null ? "" : String(i.maalvekt).replace(".", ",")}"></label>
+      <p class="dempet">Vises som en stiplet linje i vektgrafen.</p>
+      <label class="bryter"><span>Lyder<small>Når du fullfører noe eller når et nytt nivå.</small></span><input type="checkbox" name="lyd" ${hvis(i.lyd !== false, "checked")}></label>
+      <label class="bryter"><span>Effekter<small>Konfetti, XP som svever og deler som faller på plass.</small></span><input type="checkbox" name="effekter" ${hvis(i.effekter !== false, "checked")}></label>
+      <label class="bryter"><span>Registrere fettprosent<small>Fjern krysset hvis du ikke måler det.</small></span><input type="checkbox" name="fett" ${hvis(i.fett, "checked")}></label>
+      <button class="bred">Lagre innstillinger</button>
+      <button type="button" class="lys" data-gjor="proveFeiring">Prøv feiringen</button>
+    </form>
+    <h2 style="border: 0; padding: 0; margin-top: 36px">Sikkerhetskopi</h2>
+    <p class="dempet">Alt ligger bare på denne telefonen. ${data.sisteKopi ? `Siste kopi: ${R.kortDato(data.sisteKopi)}.` : "Du har ikke tatt kopi ennå."}</p>
+    <button class="lys" data-gjor="kopi">Ta kopi</button>
+    <button class="lys" data-gjor="hentKopi">Legg inn kopi</button>
+    <input type="file" id="kopifil" accept=".json,application/json" hidden>
+    <h2 style="border: 0; padding: 0; margin-top: 36px">Slette alt</h2>
+    <p class="dempet">Fjerner oppgaver, XP og målinger fra telefonen. Kopier du har lagret andre steder, må du slette selv.</p>
+    <button class="lys fare" data-gjor="slettAlt">Slett alle dataene mine</button>`,
+  };
+}

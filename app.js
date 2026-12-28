@@ -1,0 +1,256 @@
+// Limet i appen: viser riktig side og tar imot trykk og skjema.
+import * as R from "./regler.js";
+import * as sider from "./sider.js";
+import { endre, lesKopi, tomtLager } from "./lager.js";
+import { feir, vekkLyd } from "./moro.js";
+
+const $ = (id) => document.getElementById(id);
+const visning = { side: "idag", valgt: R.iDag(), fane: "vekt", endrer: null, installer: installeringshjelp() };
+let data, vistDag, beskjedTid;
+
+function tegn({ tilTopps = false } = {}) {
+  vistDag = R.iDag();
+  const { topp, innhold } = sider[visning.side](data, visning);
+  $("topp").innerHTML = topp;
+  $("innhold").innerHTML = innhold;
+  $("meny").innerHTML = sider.meny(visning.side);
+  if (tilTopps) $("innhold").parentElement.scrollTop = 0;
+}
+
+// Lagrer en endring og tegner sida på nytt
+async function lagre(endring) {
+  data = await endre(endring);
+  tegn();
+}
+
+const nivaaNaa = () => R.finnNivaa(data.fullfort.reduce((n, f) => n + f.xp, 0));
+const feiringsvalg = () => ({ lyd: data.innstillinger.lyd !== false, effekter: data.innstillinger.effekter !== false });
+
+// Lagrer noe som gir XP, og feirer det
+async function lagreMedFeiring(endring, sted) {
+  const foer = nivaaNaa(), antall = data.fullfort.length, valg = feiringsvalg();
+  visning.foer = valg.effekter ? foer : null;
+  try { await lagre(endring); } finally { visning.foer = null; }
+  if (data.fullfort.length <= antall) return;
+  const etter = nivaaNaa();
+  feir({ xp: data.fullfort.at(-1).xp, nyttNivaa: etter.nivaa > foer.nivaa ? etter.nivaa : null, sted, valg });
+}
+
+function midtPaa(element) {
+  const r = element.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top };
+}
+
+function beskjed(tekst, angre) {
+  clearTimeout(beskjedTid);
+  const felt = $("beskjed");
+  felt.innerHTML = `<div class="beskjed"><span>${sider.trygg(tekst)}</span></div>`;
+  if (angre) {
+    const knapp = document.createElement("button");
+    knapp.textContent = "Angre";
+    knapp.onclick = async () => { felt.innerHTML = ""; await lagre(angre); };
+    felt.firstChild.append(knapp);
+  }
+  beskjedTid = setTimeout(() => { felt.innerHTML = ""; }, angre ? 8000 : 4000);
+}
+
+// En endring som kan angres ved å legge tilbake dataene slik de var
+async function lagreMedAngre(tekst, endring) {
+  const foer = structuredClone(data);
+  await lagre(endring);
+  beskjed(tekst, () => foer);
+}
+
+const finn = (liste, id) => liste.find((x) => x.id === Number(id));
+const erFullfort = (d, id) => d.fullfort.some((f) => f.oppgaveId === Number(id));
+
+// ---------- Knapper ----------
+
+const knapper = {
+  side: (id) => { Object.assign(visning, { side: id, endrer: null, valgt: R.iDag() }); tegn({ tilTopps: true }); },
+  dato: (id) => { visning.valgt = id; tegn(); },
+  fane: (id) => { visning.fane = id; tegn(); },
+
+  fullfor: (id, knapp) => lagreMedFeiring((d) => {
+    const o = finn(d.oppgaver, id);
+    if (o && !erFullfort(d, id)) d.fullfort.push({ id: d.nesteId++, oppgaveId: o.id, fastId: o.fastId, navn: o.navn, xp: o.xp, dato: R.iDag() });
+  }, midtPaa(knapp)),
+  angre: (id) => lagre((d) => { d.fullfort = d.fullfort.filter((f) => f.oppgaveId !== Number(id)); }),
+
+  utsett: (id) => {
+    const o = finn(data.oppgaver, id);
+    if (!o) return;
+    return lagreMedAngre(o.fastId ? `${o.navn} er hoppet over i dag.` : `${o.navn} kommer i morgen.`, (d) => {
+      const denne = finn(d.oppgaver, id);
+      if (denne.fastId) denne.skjult = true;
+      else denne.dato = R.leggTilDager(R.iDag(), 1);
+    });
+  },
+  slett: (id) => {
+    const o = finn(data.oppgaver, id);
+    // XP-en du alt har fått, blir stående
+    return o && lagreMedAngre(`${o.navn} er slettet.`, (d) => { d.oppgaver = d.oppgaver.filter((x) => x.id !== o.id); });
+  },
+
+  endreFast: (id) => { visning.endrer = Number(id); tegn(); $("skjema").scrollIntoView(); },
+  slettFast: (id) => {
+    const f = finn(data.faste, id);
+    return f && lagreMedAngre(`${f.navn} er slettet for godt.`, (d) => {
+      d.faste = d.faste.filter((x) => x.id !== f.id);
+      d.oppgaver = d.oppgaver.filter((o) => o.fastId !== f.id);
+    });
+  },
+  velgDager: (id) => document.querySelectorAll("[name=dager]").forEach((k) => { k.checked = id.includes(k.value); }),
+
+  // Viser feiringen for et nytt nivå, med det som er krysset av akkurat nå
+  proveFeiring: () => feir({ xp: 0, nyttNivaa: Math.max(2, nivaaNaa().nivaa), valg: {
+    lyd: document.querySelector("[name=lyd]").checked,
+    effekter: document.querySelector("[name=effekter]").checked,
+  } }),
+  kopi: () => taKopi(),
+  hentKopi: () => $("kopifil").click(),
+  slettAlt: async () => {
+    if (!confirm("Slette alle oppgaver, XP og målinger? Dette kan ikke angres.")) return;
+    visning.side = "idag";
+    await lagre(() => tomtLager());
+    beskjed("Alle dataene dine er slettet.");
+  },
+};
+
+// ---------- Skjema ----------
+
+const skjema = {
+  oppgave: async (f) => {
+    const navn = f.get("navn").trim(), s = R.STORRELSER.find((x) => x.id === f.get("storrelse"));
+    if (!navn) return beskjed("Skriv inn hva du skal gjøre først.");
+    await lagre((d) => { d.oppgaver.push({ id: d.nesteId++, navn, xp: s.xp, dato: R.iDag(), fastId: null, skjult: false }); });
+  },
+
+  fast: async (f) => {
+    const navn = f.get("navn").trim(), dager = f.getAll("dager").sort().join(""), s = R.STORRELSER.find((x) => x.id === f.get("storrelse"));
+    if (!navn || !dager) return beskjed("Skriv inn et navn og velg minst én dag.");
+    const id = visning.endrer;
+    visning.endrer = null;
+    await lagre((d) => {
+      const fast = finn(d.faste, id);
+      if (!fast) { d.faste.push({ id: d.nesteId++, navn, xp: s.xp, dager }); return; }
+      Object.assign(fast, { navn, xp: s.xp, dager });
+      // Dagens utgave lages på nytt, hvis den ikke er fullført eller hoppet over
+      d.oppgaver = d.oppgaver.filter((o) => o.fastId !== id || o.skjult || erFullfort(d, o.id));
+    });
+    beskjed("Lagret.");
+  },
+
+  maaling: async (f) => {
+    const verdier = {};
+    for (const m of R.MAALINGER) {
+      const tekst = (f.get(m.id) ?? "").trim();
+      if (!tekst) continue;
+      const tall = R.lesTall(tekst);
+      if (tall === null || tall < m.lav || tall > m.hoy) return beskjed(`${m.navn} må være et tall mellom ${m.lav} og ${m.hoy}.`);
+      verdier[m.id] = tall;
+    }
+    const typer = Object.keys(verdier);
+    if (!typer.length) return beskjed("Skriv inn minst ett tall, for eksempel 86,9.");
+    visning.fane = typer[0];
+    let fikkXp = false;
+    await lagreMedFeiring((d) => {
+      const dato = R.iDag();
+      let m = d.maalinger.find((x) => x.dato === dato);
+      if (!m) d.maalinger.push((m = { dato, vekt: null, midje: null, fett: null }));
+      Object.assign(m, verdier);
+      // XP bare én gang per dag, uansett tall
+      if (!d.fullfort.some((x) => x.navn === "Målinger" && x.oppgaveId === null && x.dato === dato)) {
+        d.fullfort.push({ id: d.nesteId++, oppgaveId: null, fastId: null, navn: "Målinger", xp: R.XP_FOR_MAALING, dato });
+        fikkXp = true;
+      }
+    }, { x: innerWidth / 2, y: innerHeight / 2 });
+    beskjed(fikkXp ? `Lagret. Du fikk ${R.XP_FOR_MAALING} XP for å registrere.` : "Dagens måling er oppdatert.");
+  },
+
+  innstillinger: async (f) => {
+    const tekst = f.get("maalvekt").trim(), tall = tekst ? R.lesTall(tekst) : null, { lav, hoy } = R.MAALINGER[0];
+    if (tekst && (tall === null || tall < lav || tall > hoy)) return beskjed(`Målvekt må være et tall mellom ${lav} og ${hoy}.`);
+    await lagre((d) => { d.innstillinger = { maalvekt: tall, fett: f.has("fett"), lyd: f.has("lyd"), effekter: f.has("effekter") }; });
+    beskjed("Innstillingene er lagret.");
+  },
+};
+
+// ---------- Sikkerhetskopi ----------
+
+async function taKopi() {
+  const navn = `levelup-${R.iDag()}.json`;
+  const fil = new File([JSON.stringify({ ...data, sisteKopi: R.iDag() })], navn, { type: "application/json" });
+  if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [fil] })) {
+    try { await navigator.share({ files: [fil] }); } // iPhone: velg «Arkiver i Filer»
+    catch (e) { if (e.name === "AbortError") return; lastNed(fil); }
+  } else lastNed(fil);
+  await lagre((d) => { d.sisteKopi = R.iDag(); });
+  beskjed("Kopien er laget. Ta vare på fila et annet sted enn på telefonen.");
+}
+
+function lastNed(fil) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(fil);
+  a.download = fil.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+async function leggInnKopi(fil) {
+  let ny;
+  try { ny = lesKopi(await fil.text()); } catch (e) { return beskjed(e.message); }
+  if (!confirm(`Kopien har ${ny.fullfort.reduce((n, f) => n + f.xp, 0)} XP. Den erstatter alt som ligger i appen nå. Fortsette?`)) return;
+  const foer = structuredClone(data);
+  visning.side = "idag";
+  await lagre(() => ny);
+  beskjed("Kopien er lagt inn.", () => foer);
+}
+
+// ---------- Hjelp til å installere ----------
+
+function installeringshjelp() {
+  const erApp = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (erApp || !matchMedia("(pointer: coarse)").matches) return "";
+  return /iPhone|iPad/.test(navigator.userAgent)
+    ? "<p>Trykk på Del-knappen i Safari og velg «Legg til på Hjem-skjerm». Åpne så appen derfra. Det du skriver inn her i nettleseren, blir ikke med.</p>"
+    : "<p>Åpne menyen i nettleseren og velg «Installer app» eller «Legg til på startskjermen».</p>";
+}
+
+// ---------- Start ----------
+
+const visFeil = (e) => { console.error(e); beskjed("Noe gikk galt, og endringen ble ikke lagret."); };
+
+document.addEventListener("click", (e) => {
+  const knapp = e.target.closest("[data-gjor]");
+  if (!knapp) return;
+  if (["fullfor", "proveFeiring"].includes(knapp.dataset.gjor)) vekkLyd();
+  Promise.resolve(knapper[knapp.dataset.gjor](knapp.dataset.id, knapp)).catch(visFeil);
+});
+document.addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (e.target.dataset.skjema === "maaling") vekkLyd();
+  skjema[e.target.dataset.skjema]?.(new FormData(e.target)).catch(visFeil);
+});
+document.addEventListener("change", (e) => {
+  if (e.target.id === "kopifil" && e.target.files[0]) leggInnKopi(e.target.files[0]).catch(visFeil).finally(() => { e.target.value = ""; });
+});
+
+// Ny dag klokka 04: sjekkes når appen åpnes, og hvert minutt mens den er framme
+async function sjekkDag() {
+  if (document.hidden || !vistDag || vistDag === R.iDag()) return;
+  visning.valgt = R.iDag();
+  await lagre();
+}
+document.addEventListener("visibilitychange", () => sjekkDag().catch(visFeil));
+setInterval(() => sjekkDag().catch(visFeil), 60000);
+
+try {
+  data = await endre();
+  tegn();
+  navigator.storage?.persist?.(); // ber telefonen om ikke å rydde bort dataene
+} catch (e) {
+  console.error(e);
+  $("innhold").innerHTML = "<p>Appen får ikke lagret på denne enheten. Er nettleseren i privat modus? Åpne den i et vanlig vindu.</p>";
+}
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(console.error);
