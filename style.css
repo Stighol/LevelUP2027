@@ -1,0 +1,183 @@
+/* Fargene ligger her, så du kan endre dem ett sted */
+:root {
+  --bakgrunn: #f7f7f2;
+  --himmel: #d5e0df;
+  --gress: #7f9270;
+  --tekst: #22302a;
+  --dempet: #55635c;
+  --gronn: #3f6350;
+  --lysgronn: #e6ebe2;
+  --linje: #d9ddd3;
+  --rod: #8a2f22;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bakgrunn);
+  color: var(--tekst);
+  font: 17px/1.35 "Schibsted Grotesk", system-ui, sans-serif;
+}
+
+/* Huset står fast øverst */
+.hus { position: relative; flex-shrink: 0; overflow: hidden; background: var(--himmel); }
+.hus svg { display: block; width: 100%; height: 320px; overflow: visible; }
+.hus header { position: absolute; top: 20px; left: max(24px, calc(50% - 216px)); }
+h1 { margin: 0; font-size: 34px; line-height: 1.1; letter-spacing: -0.02em; }
+.hus p { margin: 4px 0 0; font-weight: 500; }
+
+/* Bare denne delen scroller */
+.innhold { flex: 1; min-height: 0; overflow-y: auto; }
+main { max-width: 480px; margin: 0 auto; padding: 20px 24px 140px; }
+
+.igjen { margin: 0; font-size: 22px; font-weight: 600; }
+.dempet { margin: 4px 0 0; font-size: 15px; color: var(--dempet); }
+h2 { margin: 24px 0 0; padding-bottom: 10px; font-size: 19px; border-bottom: 1.5px solid var(--tekst); }
+
+/* Oppgavene */
+.oppgave { display: flex; align-items: center; gap: 8px; min-height: 68px; border-bottom: 1px solid var(--linje); }
+.navn { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.navn small { display: block; font-size: 15px; font-weight: 400; color: var(--dempet); }
+.ferdig .navn { color: var(--dempet); }
+.hake { flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--gronn); color: #fff; font-weight: 700; line-height: 26px; text-align: center; }
+
+button { height: 44px; padding: 0 14px; border: 0; border-radius: 8px; background: var(--gronn); color: #fff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+
+/* Menyen bak prikkene */
+.mer { position: relative; }
+.mer summary { width: 44px; height: 44px; border-radius: 8px; font-size: 22px; font-weight: 700; line-height: 36px; text-align: center; list-style: none; cursor: pointer; }
+.mer summary::-webkit-details-marker { display: none; }
+.mer[open] summary { background: var(--lysgronn); }
+.valg { position: absolute; top: 48px; right: 0; z-index: 1; width: 200px; padding: 6px; background: #fff; border: 1px solid #a9b5ab; border-radius: 10px; }
+.valg button { width: 100%; background: none; color: var(--gronn); text-align: left; }
+.valg .slett { color: var(--rod); }
+
+/* Ny oppgave */
+.ny { margin-top: 22px; }
+.ny > summary { height: 52px; border: 1.5px solid var(--gronn); border-radius: 8px; color: var(--gronn); font-weight: 600; line-height: 49px; text-align: center; list-style: none; cursor: pointer; }
+.ny > summary::-webkit-details-marker { display: none; }
+.ny form { margin-top: 12px; padding: 20px; background: var(--lysgronn); border-radius: 12px; }
+.ny label.felt { display: block; font-weight: 600; }
+.ny input[type=text] { width: 100%; height: 48px; margin: 8px 0 18px; padding: 0 14px; border: 1.5px solid #6f7f76; border-radius: 8px; background: #fff; color: inherit; font: inherit; }
+fieldset { margin: 0 0 18px; padding: 0; border: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+legend { margin-bottom: 8px; padding: 0; font-weight: 600; }
+.str { position: relative; }
+.str input { position: absolute; opacity: 0; }
+.str span { display: block; height: 100%; padding: 10px 12px; border: 1.5px solid #a9b5ab; border-radius: 8px; background: #fff; font-size: 15px; cursor: pointer; }
+.str b { display: block; font-size: 17px; font-weight: 600; }
+.str input:checked + span { background: var(--gronn); border-color: var(--gronn); color: #fff; }
+.ny form button { width: 100%; height: 48px; }
+
+:focus-visible, .str input:focus-visible + span { outline: 3px solid #2b6cb0; outline-offset: 2px; }
+
+/* Lavere hus på små skjermer */
+@media (max-height: 700px) { .hus svg { height: 220px; } }
+
+/* Menyen nederst */
+.meny { flex-shrink: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: #fff; border-top: 1px solid #c3cbc0; padding: 0 max(0px, calc(50% - 240px)) env(safe-area-inset-bottom); }
+.meny a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 64px; color: #5b6861; font-size: 12px; font-weight: 500; text-decoration: none; }
+.meny a[aria-current] { color: #2f4e3e; font-weight: 700; }
+.meny svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Toppen på sidene uten hus */
+.tittel { flex-shrink: 0; padding: 28px max(24px, calc(50% - 216px)) 18px; background: var(--himmel); }
+
+/* Skjema på Mål og Innstillinger */
+.felt { display: block; font-weight: 600; }
+.felt input { width: 100%; height: 48px; margin-top: 6px; padding: 0 14px; border: 1.5px solid #6f7f76; border-radius: 8px; background: #fff; color: inherit; font: inherit; font-weight: 400; }
+.felter { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; margin-bottom: 14px; }
+.bred { width: 100%; height: 48px; }
+.melding { margin: 0 0 18px; padding: 12px 16px; border-radius: 8px; background: var(--lysgronn); }
+.melding.feil { background: #f6e3df; color: var(--rod); }
+.lenkeknapp { display: block; height: 48px; border: 1.5px solid var(--gronn); border-radius: 8px; color: var(--gronn); font-weight: 600; line-height: 45px; text-align: center; text-decoration: none; }
+.bryter { display: flex; align-items: center; gap: 12px; min-height: 68px; margin: 18px 0; border-top: 1px solid var(--linje); border-bottom: 1px solid var(--linje); font-weight: 600; }
+.bryter span { flex: 1; }
+.bryter small { display: block; font-size: 15px; font-weight: 400; color: var(--dempet); }
+.bryter input { width: 26px; height: 26px; accent-color: var(--gronn); }
+
+/* Dagvelgeren */
+fieldset.dager { grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.dag { position: relative; }
+.dag input { position: absolute; opacity: 0; }
+.dag span { display: block; height: 44px; border: 1.5px solid #a9b5ab; border-radius: 8px; background: #fff; font-size: 16px; font-weight: 600; line-height: 41px; text-align: center; cursor: pointer; }
+.dag input:checked + span { background: var(--gronn); border-color: var(--gronn); color: #fff; }
+.dag input:focus-visible + span { outline: 3px solid #2b6cb0; outline-offset: 2px; }
+.snarvei { display: flex; gap: 20px; margin: -10px 0 14px; }
+.ny form .snarvei button { width: auto; height: 44px; padding: 0; background: none; color: var(--gronn); font-weight: 500; text-decoration: underline; }
+
+/* Grafen */
+.faner { display: flex; margin-top: 28px; border-bottom: 1.5px solid var(--tekst); }
+.faner a { padding: 10px 14px; border-radius: 8px 8px 0 0; color: var(--dempet); font-size: 16px; font-weight: 600; text-decoration: none; }
+.faner a[aria-current] { background: var(--tekst); color: #fff; }
+.siste { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 16px 0 8px; }
+.siste b { font-size: 28px; }
+.graf { display: block; width: 100%; }
+.graf text { font-size: 13px; fill: var(--dempet); }
+
+/* Kalenderen */
+.maaned { display: flex; align-items: center; justify-content: space-between; }
+.maaned b { font-size: 19px; }
+.maaned a, .maaned span { width: 44px; height: 44px; color: var(--gronn); font-size: 28px; line-height: 40px; text-align: center; text-decoration: none; }
+.kalender { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
+.ukedag { padding: 4px 0; color: var(--dempet); font-size: 14px; text-align: center; }
+.rute { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 52px; border: 2px solid transparent; border-radius: 8px; color: var(--dempet); font-size: 14px; line-height: 1.25; text-decoration: none; }
+.rute b { font-size: 16px; color: var(--tekst); }
+.rute.har-xp { background: #d3dfd0; color: var(--tekst); }
+.rute.i-dag { border-color: var(--gronn); }
+.rute[aria-current] { background: var(--gronn); color: #fff; }
+.rute[aria-current] b { color: #fff; }
+.linje { display: flex; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--linje); font-weight: 600; }
+.linje span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.linje span:last-child { flex-shrink: 0; font-weight: 400; color: var(--dempet); }
+
+/* Bare i mobilappen */
+html { -webkit-text-size-adjust: 100%; }
+body { overscroll-behavior: none; }
+button, a, summary, label { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.meny button, .faner button, .maaned button, .rute { border: 0; background: none; font: inherit; }
+.meny button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 64px; padding: 0; border-radius: 0; color: #5b6861; font-size: 12px; font-weight: 500; }
+.meny button[aria-current] { color: #2f4e3e; font-weight: 700; }
+.faner button { padding: 0 14px; border-radius: 8px 8px 0 0; color: var(--dempet); font-size: 16px; font-weight: 600; }
+.faner button[aria-current] { background: var(--tekst); color: #fff; }
+.maaned button { width: 44px; padding: 0; color: var(--gronn); font-size: 28px; line-height: 40px; }
+.rute { padding: 0; border: 2px solid transparent; font-size: 14px; font-weight: 400; color: var(--dempet); line-height: 1.25; }
+.rute.i-dag { border-color: var(--gronn); }
+.rute.har-xp { background: #d3dfd0; color: var(--tekst); }
+.rute[aria-current] { background: var(--gronn); color: #fff; }
+.rute:disabled { opacity: 0.45; cursor: default; }
+button.lys { width: 100%; height: 48px; margin-top: 10px; border: 1.5px solid var(--gronn); background: none; color: var(--gronn); }
+button.fare { border-color: var(--rod); color: var(--rod); }
+.boks { margin: 0 0 20px; padding: 14px 16px; border-radius: 10px; background: var(--lysgronn); font-size: 16px; }
+.boks b { display: block; margin-bottom: 4px; font-size: 17px; }
+.boks p { margin: 0; }
+.beskjed { position: fixed; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: min(440px, calc(100% - 24px)); min-height: 52px; padding: 4px 8px 4px 16px; border-radius: 10px; background: var(--tekst); color: #fff; font-size: 16px; transform: translateX(-50%); }
+.beskjed button { flex-shrink: 0; background: none; color: #cfe3d4; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Effekter når du fullfører noe */
+.ny-del { transform-box: fill-box; transform-origin: center bottom; animation: plass 0.55s cubic-bezier(0.3, 0, 0.6, 1) backwards; }
+@keyframes plass {
+  0% { transform: translateY(-90px); opacity: 0; }
+  55% { transform: translateY(0) scaleY(0.8); opacity: 1; }
+  75% { transform: translateY(-5px); }
+  100% { transform: none; }
+}
+.svev { position: fixed; z-index: 8; color: var(--gronn); font-size: 24px; font-weight: 700; white-space: nowrap; pointer-events: none; text-shadow: 0 0 6px #fff, 0 0 6px #fff; animation: svev 1.15s ease-out both; }
+@keyframes svev {
+  0% { transform: translate(-50%, -20%) scale(0.6); opacity: 0; }
+  20% { transform: translate(-50%, -80%) scale(1.15); opacity: 1; }
+  100% { transform: translate(-50%, -330%) scale(1); opacity: 0; }
+}
+.konfetti { position: fixed; inset: 0; z-index: 9; overflow: hidden; pointer-events: none; }
+.konfetti i { position: absolute; left: 50%; top: 42%; width: 10px; height: 15px; border-radius: 2px; }
+.nivaaskilt { position: fixed; inset: 0; z-index: 7; display: grid; place-items: center; padding: 24px; animation: tone-inn 0.2s ease-out; }
+.nivaaskilt div { display: flex; flex-direction: column; gap: 4px; padding: 26px 34px; border-radius: 16px; background: var(--gronn); color: #fff; text-align: center; box-shadow: 0 0 0 6px rgb(247 247 242 / 0.85); animation: sprett 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.nivaaskilt b { font-size: 40px; line-height: 1.1; letter-spacing: -0.02em; }
+@keyframes tone-inn { from { opacity: 0; } }
+@keyframes sprett { from { transform: scale(0.5); } }
+@media (prefers-reduced-motion: reduce) { .ny-del, .svev, .nivaaskilt, .nivaaskilt div { animation: none; } }
+.bryter + .bryter { margin-top: -19px; }
