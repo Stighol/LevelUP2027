@@ -84,7 +84,8 @@ export function kalender(data, { valgt }) {
       ${"<div></div>".repeat(R.ukedag(forste))}
       ${dager.map((x, i) => `<button class="rute ${hvis(xp[x], "har-xp")} ${hvis(x === dag, "i-dag")}" data-gjor="dato" data-id="${x}" aria-label="${i + 1}., ${xp[x] ?? 0} XP" ${hvis(x === valgt, 'aria-current="date"')} ${hvis(x > dag, "disabled")}>${i + 1}${hvis(xp[x], `<b>${xp[x]}</b>`)}</button>`).join("")}
     </div>
-    <p class="dempet">Det uthevede tallet er XP. ${dager.reduce((n, x) => n + (xp[x] ?? 0), 0)} XP denne måneden.</p>
+    <p class="dempet">Det uthevede tallet er XP. </P>
+    <p class="dempet">Totalt <b>${dager.reduce((n, x) => n + (xp[x] ?? 0), 0)} XP</b> denne måneden.</p>
     <h2>${stor(R.langDato(valgt))}${hvis(denne.length, ` = ${sum(denne)} XP`)}</h2>
     ${denne.map((f) => `<div class="linje"><span>${trygg(f.navn)}</span><span>+${f.xp} XP</span></div>`).join("") || '<p class="dempet">Ingen XP denne dagen.</p>'}
     <button class="lys" style="margin-top: 24px" data-gjor="side" data-id="statistikk">Se statistikk</button>`,
