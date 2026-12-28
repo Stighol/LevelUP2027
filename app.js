@@ -92,6 +92,8 @@ const knapper = {
     return o && lagreMedAngre(`${o.navn} er slettet.`, (d) => { d.oppgaver = d.oppgaver.filter((x) => x.id !== o.id); });
   },
 
+  hentTilIDag: (id) => lagre((d) => { finn(d.oppgaver, id).dato = R.iDag(); }),
+
   endreFast: (id) => { visning.endrer = Number(id); tegn(); $("skjema").scrollIntoView(); },
   slettFast: (id) => {
     const f = finn(data.faste, id);
@@ -123,7 +125,10 @@ const skjema = {
   oppgave: async (f) => {
     const navn = f.get("navn").trim(), s = R.STORRELSER.find((x) => x.id === f.get("storrelse"));
     if (!navn) return beskjed("Skriv inn hva du skal gjøre først.");
-    await lagre((d) => { d.oppgaver.push({ id: d.nesteId++, navn, xp: s.xp, dato: R.iDag(), fastId: null, skjult: false }); });
+    // Datoen kan være fram i tid. Er feltet tomt eller datoen passert, gjelder i dag
+    const valgt = f.get("dato"), dato = valgt > R.iDag() ? valgt : R.iDag();
+    await lagre((d) => { d.oppgaver.push({ id: d.nesteId++, navn, xp: s.xp, dato, fastId: null, skjult: false }); });
+    if (dato > R.iDag()) beskjed(`${navn} kommer ${R.langDato(dato)}.`);
   },
 
   fast: async (f) => {

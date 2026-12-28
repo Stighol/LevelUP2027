@@ -33,6 +33,7 @@ export function idag(data, { installer, foer }) {
   const dag = R.iDag(), total = sum(data.fullfort), n = R.finnNivaa(total);
   const gjort = new Set(data.fullfort.map((f) => f.oppgaveId));
   const oppgaver = data.oppgaver.filter((o) => !o.skjult && o.dato <= dag);
+  const senere = data.oppgaver.filter((o) => !o.skjult && o.dato > dag).sort((a, b) => (a.dato < b.dato ? -1 : 1));
   const kopiForfalt = R.dagerMellom(data.sisteKopi ?? data.startet, dag) >= R.DAGER_MELLOM_KOPI;
   return {
     topp: `<div class="hus">${tegnHus(n, foer ?? n)}<header><h1>Nivå ${n.nivaa}</h1><p>${n.navn}</p></header></div>`,
@@ -57,9 +58,14 @@ export function idag(data, { installer, foer }) {
       <form data-skjema="oppgave">
         <label class="felt" for="navn">Hva skal du gjøre?</label>
         <input type="text" id="navn" name="navn" maxlength="200" autocomplete="off" placeholder="For eksempel vaske bilen" required>
+        <label class="felt" for="dato">Når?</label>
+        <input type="date" id="dato" name="dato" value="${dag}" min="${dag}" required>
         ${storrelser("middels")}<button>Legg til</button>
       </form>
-    </details>`,
+    </details>
+    ${hvis(senere.length, `<h2>Kommer senere</h2>${senere.map((o) => `<div class="oppgave">
+      <div class="navn">${trygg(o.navn)}<small>${stor(R.langDato(o.dato))}${hvis(o.dato.slice(0, 4) !== dag.slice(0, 4), ` ${o.dato.slice(0, 4)}`)}, +${o.xp} XP</small></div>
+      ${prikker(o.navn, [["hentTilIDag", o.id, "Flytt til i dag"], ["slett", o.id, "Slett", true]])}</div>`).join("")}`)}`,
   };
 }
 
@@ -84,8 +90,8 @@ export function kalender(data, { valgt }) {
       ${"<div></div>".repeat(R.ukedag(forste))}
       ${dager.map((x, i) => `<button class="rute ${hvis(xp[x], "har-xp")} ${hvis(x === dag, "i-dag")}" data-gjor="dato" data-id="${x}" aria-label="${i + 1}., ${xp[x] ?? 0} XP" ${hvis(x === valgt, 'aria-current="date"')} ${hvis(x > dag, "disabled")}>${i + 1}${hvis(xp[x], `<b>${xp[x]}</b>`)}</button>`).join("")}
     </div>
-    <p class="dempet">Det uthevede tallet er XP. </P>
-    <p class="dempet">Totalt <b>${dager.reduce((n, x) => n + (xp[x] ?? 0), 0)} XP</b> denne måneden.</p>
+    <p class="dempet">Det uthevede tallet er XP</p>
+    <p class="dempet">Totalt ${dager.reduce((n, x) => n + (xp[x] ?? 0), 0)} XP denne måneden</p>
     <h2>${stor(R.langDato(valgt))}${hvis(denne.length, ` = ${sum(denne)} XP`)}</h2>
     ${denne.map((f) => `<div class="linje"><span>${trygg(f.navn)}</span><span>+${f.xp} XP</span></div>`).join("") || '<p class="dempet">Ingen XP denne dagen.</p>'}
     <button class="lys" style="margin-top: 24px" data-gjor="side" data-id="statistikk">Se statistikk</button>`,
