@@ -91,7 +91,7 @@ export function kalender(data, { valgt }) {
       ${dager.map((x, i) => `<button class="rute ${hvis(xp[x], "har-xp")} ${hvis(x === dag, "i-dag")}" data-gjor="dato" data-id="${x}" aria-label="${i + 1}., ${xp[x] ?? 0} XP" ${hvis(x === valgt, 'aria-current="date"')} ${hvis(x > dag, "disabled")}>${i + 1}${hvis(xp[x], `<b>${xp[x]}</b>`)}</button>`).join("")}
     </div>
     <p class="dempet">Det uthevede tallet er XP</p>
-    <p class="dempet">Totalt <b> ${dager.reduce((n, x) => n + (xp[x] ?? 0), 0)} XP </b>denne måneden</p>
+    <p class="dempet">Totalt <b>${dager.reduce((n, x) => n + (xp[x] ?? 0), 0)} XP</b> denne måneden</p>
     <h2>${stor(R.langDato(valgt))}${hvis(denne.length, ` = ${sum(denne)} XP`)}</h2>
     ${denne.map((f) => `<div class="linje"><span>${trygg(f.navn)}</span><span>+${f.xp} XP</span></div>`).join("") || '<p class="dempet">Ingen XP denne dagen.</p>'}
     <button class="lys" style="margin-top: 24px" data-gjor="side" data-id="statistikk">Se statistikk</button>`,
@@ -128,7 +128,7 @@ export function statistikk(data) {
 
 // ---------- Mål ----------
 
-export function maal(data, { fane }) {
+export function maal(data, { fane, endrerMaaling, visAlle }) {
   const typer = R.MAALINGER.filter((m) => m.id !== "fett" || data.innstillinger.fett);
   const type = typer.find((m) => m.id === fane) ?? typer[0];
   const punkter = data.maalinger.filter((m) => m[type.id] != null).map((m) => ({ dato: m.dato, v: m[type.id] })).sort((a, b) => (a.dato < b.dato ? -1 : 1));
@@ -139,8 +139,22 @@ export function maal(data, { fane }) {
       </div><button class="bred">Lagre målinger</button></form>
     <p class="dempet">Fyll inn det du har målt. Du får ${R.XP_FOR_MAALING} XP for å registrere, uansett hva tallet er.</p>
     <div class="faner">${typer.map((m) => `<button data-gjor="fane" data-id="${m.id}" ${hvis(m === type, 'aria-current="true"')}>${m.navn}</button>`).join("")}</div>
-    ${punkter.length ? graf(punkter, type, data.innstillinger[type.maal]) : "<p>Ingen målinger ennå. Lagre den første, så kommer grafen her.</p>"}`,
+    ${punkter.length ? graf(punkter, type, data.innstillinger[type.maal]) + maaleliste(punkter, type, endrerMaaling, visAlle) : "<p>Ingen målinger ennå. Lagre den første, så kommer grafen her.</p>"}`,
   };
+}
+
+// Lista under grafen, nyeste først. De fem siste vises til du ber om alle.
+function maaleliste(punkter, type, endrer, visAlle) {
+  const nyeste = [...punkter].reverse(), vises = visAlle ? nyeste : nyeste.slice(0, 5);
+  return `<h2>Målinger</h2>
+  ${vises.map((p) => (p.dato === endrer
+    ? `<form class="oppgave rett" data-skjema="rettMaaling">
+        <label class="navn" for="nyverdi">${R.kortDato(p.dato)}<small>${type.enhet}</small></label>
+        <input type="text" id="nyverdi" name="verdi" inputmode="decimal" autocomplete="off" value="${String(p.v).replace(".", ",")}">
+        <button>Lagre</button><button type="button" class="avbryt" data-gjor="avbrytRett">Avbryt</button></form>`
+    : `<div class="oppgave"><div class="navn">${R.visTall(p.v)} ${type.enhet}<small>${R.kortDato(p.dato)} ${p.dato.slice(0, 4)}</small></div>
+        ${prikker(`målingen ${R.kortDato(p.dato)}`, [["rettMaaling", p.dato, "Endre"], ["slettMaaling", p.dato, "Slett", true]])}</div>`)).join("")}
+  ${hvis(nyeste.length > vises.length, `<button class="lys" data-gjor="visAlleMaalinger">Vis alle ${nyeste.length}</button>`)}`;
 }
 
 function graf(punkter, type, maal) {

@@ -62,14 +62,28 @@ async function lagreMedAngre(tekst, endring) {
 }
 
 const finn = (liste, id) => liste.find((x) => x.id === Number(id));
+// Målingen som vises på Mål-sida akkurat nå
+const maaltype = () => R.MAALINGER.find((m) => m.id === visning.fane && (m.id !== "fett" || data.innstillinger.fett)) ?? R.MAALINGER[0];
 const erFullfort = (d, id) => d.fullfort.some((f) => f.oppgaveId === Number(id));
 
 // ---------- Knapper ----------
 
 const knapper = {
-  side: (id) => { Object.assign(visning, { side: id, endrer: null, valgt: R.iDag() }); tegn({ tilTopps: true }); },
+  side: (id) => { Object.assign(visning, { side: id, endrer: null, endrerMaaling: null, visAlle: false, valgt: R.iDag() }); tegn({ tilTopps: true }); },
   dato: (id) => { visning.valgt = id; tegn(); },
-  fane: (id) => { visning.fane = id; tegn(); },
+  fane: (id) => { Object.assign(visning, { fane: id, endrerMaaling: null, visAlle: false }); tegn(); },
+
+  visAlleMaalinger: () => { visning.visAlle = true; tegn(); },
+  rettMaaling: (dato) => { visning.endrerMaaling = dato; tegn(); $("nyverdi").select(); },
+  avbrytRett: () => { visning.endrerMaaling = null; tegn(); },
+  slettMaaling: (dato) => {
+    const type = maaltype();
+    return lagreMedAngre(`${type.navn} ${R.kortDato(dato)} er slettet.`, (d) => {
+      d.maalinger.find((m) => m.dato === dato)[type.id] = null;
+      // Dagen fjernes helt når den er tom. XP-en for å registrere blir stående
+      d.maalinger = d.maalinger.filter((m) => R.MAALINGER.some((t) => m[t.id] != null));
+    });
+  },
 
   fullfor: (id, knapp) => lagreMedFeiring((d) => {
     const o = finn(d.oppgaver, id);
@@ -123,6 +137,13 @@ const knapper = {
 // ---------- Skjema ----------
 
 const skjema = {
+  rettMaaling: async (f) => {
+    const type = maaltype(), tall = R.lesTall(f.get("verdi")), dato = visning.endrerMaaling;
+    if (tall === null || tall < type.lav || tall > type.hoy) return beskjed(`${type.navn} må være et tall mellom ${type.lav} og ${type.hoy}.`);
+    visning.endrerMaaling = null;
+    await lagreMedAngre("Målingen er rettet.", (d) => { d.maalinger.find((m) => m.dato === dato)[type.id] = tall; });
+  },
+
   oppgave: async (f) => {
     const navn = f.get("navn").trim(), s = R.STORRELSER.find((x) => x.id === f.get("storrelse"));
     if (!navn) return beskjed("Skriv inn hva du skal gjøre først.");
