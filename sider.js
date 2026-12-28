@@ -32,7 +32,13 @@ const storrelser = (valgt) => `<fieldset><legend>Hvor mye krever det?</legend>${
 export function idag(data, { installer, foer }) {
   const dag = R.iDag(), total = sum(data.fullfort), n = R.finnNivaa(total);
   const gjort = new Set(data.fullfort.map((f) => f.oppgaveId));
-  const oppgaver = data.oppgaver.filter((o) => !o.skjult && o.dato <= dag);
+  // Det som gjenstår står øverst. Fullførte ligger nederst, med den siste du fullførte øverst av dem
+  const synlige = data.oppgaver.filter((o) => !o.skjult && o.dato <= dag);
+  const naarFullfort = (o) => data.fullfort.findIndex((f) => f.oppgaveId === o.id);
+  const oppgaver = [
+    ...synlige.filter((o) => !gjort.has(o.id)),
+    ...synlige.filter((o) => gjort.has(o.id)).sort((a, b) => naarFullfort(b) - naarFullfort(a)),
+  ];
   const senere = data.oppgaver.filter((o) => !o.skjult && o.dato > dag).sort((a, b) => (a.dato < b.dato ? -1 : 1));
   const kopiForfalt = R.dagerMellom(data.sisteKopi ?? data.startet, dag) >= R.DAGER_MELLOM_KOPI;
   return {
