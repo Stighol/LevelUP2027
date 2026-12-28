@@ -4,12 +4,12 @@ Alt kjører på telefonen. Ingen server, ingen innlogging, og dataene forlater a
 
 | Fil | Hva den gjør |
 |---|---|
-| `js/regler.js` | XP, nivåer, dagsskifte. **Start her når du vil endre noe.** |
-| `js/hus.js` | Tegner huset |
-| `js/sider.js` | HTML-en til hver side |
-| `js/lager.js` | Databasen på telefonen |
-| `js/moro.js` | Lyder og effekter. Volumet står øverst. |
-| `js/app.js` | Hva som skjer når du trykker |
+| `regler.js` | XP, nivåer, dagsskifte. **Start her når du vil endre noe.** |
+| `hus.js` | Tegner huset |
+| `sider.js` | HTML-en til hver side |
+| `lager.js` | Databasen på telefonen |
+| `moro.js` | Lyder og effekter. Volumet står øverst. |
+| `app.js` | Hva som skjer når du trykker |
 | `style.css` | Farger og utseende |
 | `sw.js` | Gjør at appen virker uten nett. Ny fil i appen? Legg den til i lista her. |
 

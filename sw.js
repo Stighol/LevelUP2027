@@ -1,10 +1,10 @@
 // Gjør at appen virker uten nett.
 // Med nett hentes alltid nyeste utgave. Uten nett brukes det som ble lagret sist.
-// Dette gjelder bare filene i appen. Dataene dine ligger i js/lager.js sin database.
+// Dette gjelder bare filene i appen. Dataene dine ligger i lager.js sin database.
 const LAGER = "levelup-filer";
 const FILER = [
   "./", "style.css", "manifest.webmanifest", "ikon-180.png", "ikon-192.png", "ikon-512.png",
-  "js/app.js", "js/sider.js", "js/hus.js", "js/regler.js", "js/lager.js", "js/moro.js",
+  "app.js", "sider.js", "hus.js", "regler.js", "lager.js", "moro.js",
 ];
 
 self.addEventListener("install", (e) => {
