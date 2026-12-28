@@ -17,7 +17,7 @@ const TEGNINGER = {
   innstillinger: ["Innstillinger", "M4 7 H11 M17 7 H20 M4 17 H7 M13 17 H20 M14 4.5 V9.5 M10 14.5 V19.5"],
 };
 export const meny = (side) => Object.entries(TEGNINGER).map(([id, [navn, d]]) =>
-  `<button data-gjor="side" data-id="${id}" ${hvis(id === side, 'aria-current="page"')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${navn}</button>`).join("");
+  `<button data-gjor="side" data-id="${id}" ${hvis(id === side || (id === "kalender" && side === "statistikk"), 'aria-current="page"')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${navn}</button>`).join("");
 
 const prikker = (navn, valg) => `<details class="mer" name="mer">
   <summary aria-label="Flere valg for ${trygg(navn)}">…</summary>
@@ -86,7 +86,36 @@ export function kalender(data, { valgt }) {
     </div>
     <p class="dempet">Det uthevede tallet er XP. ${dager.reduce((n, x) => n + (xp[x] ?? 0), 0)} XP denne måneden.</p>
     <h2>${stor(R.langDato(valgt))}${hvis(denne.length, ` = ${sum(denne)} XP`)}</h2>
-    ${denne.map((f) => `<div class="linje"><span>${trygg(f.navn)}</span><span>+${f.xp} XP</span></div>`).join("") || '<p class="dempet">Ingen XP denne dagen.</p>'}`,
+    ${denne.map((f) => `<div class="linje"><span>${trygg(f.navn)}</span><span>+${f.xp} XP</span></div>`).join("") || '<p class="dempet">Ingen XP denne dagen.</p>'}
+    <button class="lys" style="margin-top: 24px" data-gjor="side" data-id="statistikk">Se statistikk</button>`,
+  };
+}
+
+// ---------- Statistikk (åpnes fra kalenderen) ----------
+
+export function statistikk(data) {
+  // Slår sammen alt som har samme dato eller samme navn
+  const samle = (felt) => {
+    const rader = new Map();
+    for (const f of data.fullfort) {
+      const r = rader.get(f[felt]) ?? { navn: f[felt], antall: 0, xp: 0 };
+      r.antall++;
+      r.xp += f.xp;
+      rader.set(f[felt], r);
+    }
+    return [...rader.values()];
+  };
+  const dager = samle("dato").sort((a, b) => (a.navn < b.navn ? 1 : -1));
+  const oppgaver = samle("navn").sort((a, b) => b.xp - a.xp);
+  const total = `<tfoot><tr><th scope="row">Totalt</th><td>${data.fullfort.length}</td><td>${sum(data.fullfort)}</td></tr></tfoot>`;
+  const tabell = (forste, rader, vis) => `<table class="tabell">
+    <thead><tr><th scope="col">${forste}</th><th scope="col">Antall</th><th scope="col">XP</th></tr></thead>
+    <tbody>${rader.map((r) => `<tr><td>${vis(r.navn)}</td><td>${r.antall}</td><td>${r.xp}</td></tr>`).join("")}</tbody>${total}</table>`;
+  return {
+    topp: tittel("Statistikk"),
+    innhold: `<button class="tilbake" data-gjor="side" data-id="kalender">‹ Kalender</button>
+    ${dager.length ? `<h2>XP per dag</h2>${tabell("Dato", dager, (d) => `${R.kortDato(d)} ${d.slice(0, 4)}`)}
+    <h2>XP per oppgave</h2>${tabell("Oppgave", oppgaver, trygg)}` : "<p>Ingenting å vise ennå. Fullfør en oppgave først.</p>"}`,
   };
 }
 
@@ -103,12 +132,12 @@ export function maal(data, { fane }) {
       </div><button class="bred">Lagre målinger</button></form>
     <p class="dempet">Fyll inn det du har målt. Du får ${R.XP_FOR_MAALING} XP for å registrere, uansett hva tallet er.</p>
     <div class="faner">${typer.map((m) => `<button data-gjor="fane" data-id="${m.id}" ${hvis(m === type, 'aria-current="true"')}>${m.navn}</button>`).join("")}</div>
-    ${punkter.length ? graf(punkter, type, type.id === "vekt" ? data.innstillinger.maalvekt : null) : "<p>Ingen målinger ennå. Lagre den første, så kommer grafen her.</p>"}`,
+    ${punkter.length ? graf(punkter, type, data.innstillinger[type.maal]) : "<p>Ingen målinger ennå. Lagre den første, så kommer grafen her.</p>"}`,
   };
 }
 
-function graf(punkter, type, maalvekt) {
-  const alle = punkter.map((p) => p.v).concat(maalvekt ?? []);
+function graf(punkter, type, maal) {
+  const alle = punkter.map((p) => p.v).concat(maal ?? []);
   const lav = Math.floor(Math.min(...alle)) - 1, hoy = Math.floor(Math.max(...alle)) + 2;
   const y = (v) => +(136 - (124 * (v - lav)) / (hoy - lav)).toFixed(1);
   const forste = punkter[0], siste = punkter.at(-1), dager = R.dagerMellom(forste.dato, siste.dato);
@@ -117,7 +146,7 @@ function graf(punkter, type, maalvekt) {
   return `<div class="siste"><b>${R.visTall(siste.v)} ${type.enhet}</b>${hvis(dager, `<span class="dempet">${tegn}${R.visTall(Math.abs(endring))} ${type.enhet} siden ${R.kortDato(forste.dato)}</span>`)}</div>
   <svg class="graf" viewBox="0 0 342 170" role="img" aria-label="${type.navn} over tid, siste måling ${R.visTall(siste.v)} ${type.enhet}">
     ${[lav, (lav + hoy) / 2, hoy].map((v) => `<line x1="40" x2="338" y1="${y(v)}" y2="${y(v)}" stroke="#d9ddd3"/><text x="32" y="${y(v) + 4.5}" text-anchor="end">${String(v).replace(".", ",")}</text>`).join("")}
-    ${hvis(maalvekt, `<line x1="40" x2="338" y1="${y(maalvekt)}" y2="${y(maalvekt)}" stroke="#93483a" stroke-width="1.5" stroke-dasharray="5 4"/><text x="338" y="${y(maalvekt) - 6}" text-anchor="end" style="fill: #93483a">Målvekt</text>`)}
+    ${hvis(maal, `<line x1="40" x2="338" y1="${y(maal)}" y2="${y(maal)}" stroke="#93483a" stroke-width="1.5" stroke-dasharray="5 4"/><text x="338" y="${y(maal) - 6}" text-anchor="end" style="fill: #93483a">${type.maalnavn}</text>`)}
     <polyline points="${punkter.map((p) => `${x(p)},${y(p.v)}`).join(" ")}" fill="none" stroke="#3f6350" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
     ${punkter.map((p) => `<circle cx="${x(p)}" cy="${y(p.v)}" r="${p === siste ? 5.5 : 3}" fill="#3f6350"/>`).join("")}
     ${hvis(dager, `<text x="40" y="164">${R.kortDato(forste.dato)}</text>`)}<text x="338" y="164" text-anchor="end">${R.kortDato(siste.dato)}</text>
@@ -156,8 +185,9 @@ export function innstillinger(data) {
   return {
     topp: tittel("Innstillinger"),
     innhold: `<form data-skjema="innstillinger">
-      <label class="felt">Målvekt (kg)<input type="text" name="maalvekt" inputmode="decimal" autocomplete="off" placeholder="Valgfritt" value="${i.maalvekt == null ? "" : String(i.maalvekt).replace(".", ",")}"></label>
-      <p class="dempet">Vises som en stiplet linje i vektgrafen.</p>
+      <div class="felter" style="margin: 0">${R.MAALINGER.filter((m) => m.maal).map((m) =>
+        `<label class="felt">${m.maalnavn} (${m.enhet})<input type="text" name="${m.maal}" inputmode="decimal" autocomplete="off" placeholder="Valgfritt" value="${i[m.maal] == null ? "" : String(i[m.maal]).replace(".", ",")}"></label>`).join("")}</div>
+      <p class="dempet">Vises som en stiplet linje i grafene.</p>
       <label class="bryter"><span>Lyder<small>Når du fullfører noe eller når et nytt nivå.</small></span><input type="checkbox" name="lyd" ${hvis(i.lyd !== false, "checked")}></label>
       <label class="bryter"><span>Effekter<small>Konfetti, XP som svever og deler som faller på plass.</small></span><input type="checkbox" name="effekter" ${hvis(i.effekter !== false, "checked")}></label>
       <label class="bryter"><span>Registrere fettprosent<small>Fjern krysset hvis du ikke måler det.</small></span><input type="checkbox" name="fett" ${hvis(i.fett, "checked")}></label>

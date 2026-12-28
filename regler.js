@@ -20,9 +20,10 @@ export const NY_DAG_KLOKKA = 4;
 export const XP_FOR_MAALING = 10;
 export const DAGER_MELLOM_KOPI = 7;
 
+// "maal" er for målinger der du kan sette deg et mål i innstillingene
 export const MAALINGER = [
-  { id: "vekt", navn: "Vekt", enhet: "kg", lav: 20, hoy: 400 },
-  { id: "midje", navn: "Midjemål", enhet: "cm", lav: 30, hoy: 300 },
+  { id: "vekt", navn: "Vekt", enhet: "kg", lav: 20, hoy: 400, maal: "maalvekt", maalnavn: "Målvekt" },
+  { id: "midje", navn: "Midjemål", enhet: "cm", lav: 30, hoy: 300, maal: "maalmidje", maalnavn: "Mål for midje" },
   { id: "fett", navn: "Fett", enhet: "%", lav: 1, hoy: 80 },
 ];
 

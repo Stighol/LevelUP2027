@@ -169,9 +169,13 @@ const skjema = {
   },
 
   innstillinger: async (f) => {
-    const tekst = f.get("maalvekt").trim(), tall = tekst ? R.lesTall(tekst) : null, { lav, hoy } = R.MAALINGER[0];
-    if (tekst && (tall === null || tall < lav || tall > hoy)) return beskjed(`Målvekt må være et tall mellom ${lav} og ${hoy}.`);
-    await lagre((d) => { d.innstillinger = { maalvekt: tall, fett: f.has("fett"), lyd: f.has("lyd"), effekter: f.has("effekter") }; });
+    const maal = {};
+    for (const m of R.MAALINGER.filter((x) => x.maal)) {
+      const tekst = f.get(m.maal).trim(), tall = tekst ? R.lesTall(tekst) : null;
+      if (tekst && (tall === null || tall < m.lav || tall > m.hoy)) return beskjed(`${m.maalnavn} må være et tall mellom ${m.lav} og ${m.hoy}.`);
+      maal[m.maal] = tall;
+    }
+    await lagre((d) => { d.innstillinger = { ...maal, fett: f.has("fett"), lyd: f.has("lyd"), effekter: f.has("effekter") }; });
     beskjed("Innstillingene er lagret.");
   },
 };

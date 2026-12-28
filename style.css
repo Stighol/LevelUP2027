@@ -181,3 +181,11 @@ button.fare { border-color: var(--rod); color: var(--rod); }
 @keyframes sprett { from { transform: scale(0.5); } }
 @media (prefers-reduced-motion: reduce) { .ny-del, .svev, .nivaaskilt, .nivaaskilt div { animation: none; } }
 .bryter + .bryter { margin-top: -19px; }
+
+/* Statistikk */
+.tilbake { margin-left: -14px; background: none; color: var(--gronn); }
+.tabell { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.tabell th, .tabell td { padding: 11px 0; border-bottom: 1px solid var(--linje); text-align: left; overflow-wrap: anywhere; }
+.tabell thead th { color: var(--dempet); font-size: 15px; font-weight: 500; }
+.tabell :is(th, td):nth-child(n + 2) { width: 70px; text-align: right; }
+.tabell tfoot :is(th, td) { border-top: 1.5px solid var(--tekst); border-bottom: 0; font-weight: 700; }
