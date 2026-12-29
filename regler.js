@@ -24,8 +24,10 @@ export const DAGER_MELLOM_KOPI = 7;
 export const MAALINGER = [
   { id: "vekt", navn: "Vekt", enhet: "kg", lav: 20, hoy: 400, maal: "maalvekt", maalnavn: "Målvekt" },
   { id: "midje", navn: "Midjemål", enhet: "cm", lav: 30, hoy: 300, maal: "maalmidje", maalnavn: "Mål for midje" },
-  { id: "fett", navn: "Fett", enhet: "%", lav: 1, hoy: 80 },
+  { id: "fett", navn: "Fett", langtNavn: "Fettprosent", enhet: "%", lav: 1, hoy: 80 },
 ];
+// Målingene brukeren har på. Er lista tom, vises ikke Mål i menyen
+export const aktiveMaalinger = (data) => MAALINGER.filter((m) => data.innstillinger[m.id] !== false);
 
 export const UKEDAGER = ["mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag", "søndag"];
 export const MAANEDER = ["januar", "februar", "mars", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "desember"];

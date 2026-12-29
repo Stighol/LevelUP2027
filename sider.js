@@ -6,7 +6,7 @@ import { tegnHus } from "./hus.js";
 export const trygg = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const sum = (liste) => liste.reduce((n, x) => n + x.xp, 0);
 const stor = (t) => t[0].toUpperCase() + t.slice(1);
-const hvis = (test, html) => (test ? html : "");
+const hvis = (test, html) => (test ? (typeof html === "function" ? html() : html) : "");
 const tittel = (t) => `<div class="tittel"><h1>${t}</h1></div>`;
 
 const TEGNINGER = {
@@ -16,7 +16,7 @@ const TEGNINGER = {
   faste: ["Faste", "M4 11 V9.5 A3.5 3.5 0 0 1 7.5 6 H19 M16 3 L19 6 L16 9 M20 13 V14.5 A3.5 3.5 0 0 1 16.5 18 H5 M8 15 L5 18 L8 21"],
   innstillinger: ["Innstillinger", "M4 7 H11 M17 7 H20 M4 17 H7 M13 17 H20 M14 4.5 V9.5 M10 14.5 V19.5"],
 };
-export const meny = (side) => Object.entries(TEGNINGER).map(([id, [navn, d]]) =>
+export const meny = (side, data) => Object.entries(TEGNINGER).filter(([id]) => id !== "maal" || R.aktiveMaalinger(data).length).map(([id, [navn, d]]) =>
   `<button data-gjor="side" data-id="${id}" ${hvis(id === side || (id === "kalender" && side === "statistikk"), 'aria-current="page"')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${navn}</button>`).join("");
 
 const prikker = (navn, valg) => `<details class="mer" name="mer">
@@ -26,6 +26,9 @@ const prikker = (navn, valg) => `<details class="mer" name="mer">
 
 const storrelser = (valgt) => `<fieldset><legend>Hvor mye krever det?</legend>${R.STORRELSER.map((s) =>
   `<label class="str"><input type="radio" name="storrelse" value="${s.id}" ${hvis(s.id === valgt, "checked")}><span><b>${s.navn}</b>${s.xp} XP<br>${s.hint}</span></label>`).join("")}</fieldset>`;
+
+const omDager = (n) => (n === 0 ? "samme dag" : n === 1 ? "dagen etter" : `${n} dager etter`);
+const etterpaa = (o) => hvis(o.oppfolging, () => `<small>Etterpå: ${trygg(o.oppfolging.navn)}, ${omDager(o.oppfolging.dager)}</small>`);
 
 // ---------- I dag ----------
 
@@ -53,7 +56,7 @@ export function idag(data, { installer, foer }) {
       const ferdig = gjort.has(o.id);
       return `<div class="oppgave ${hvis(ferdig, "ferdig")}">
         ${hvis(ferdig, '<span class="hake" aria-label="Fullført">✓</span>')}
-        <div class="navn">${trygg(o.navn)}<small>${ferdig ? "Du fikk " : "+"}${o.xp} XP</small></div>
+        <div class="navn">${trygg(o.navn)}<small>${ferdig ? "Du fikk " : "+"}${o.xp} XP</small>${hvis(!ferdig, () => etterpaa(o))}</div>
         ${hvis(!ferdig, `<button data-gjor="fullfor" data-id="${o.id}" aria-label="Fullført: ${trygg(o.navn)}">Fullført</button>`)}
         ${prikker(o.navn, [
           ferdig ? ["angre", o.id, "Angre"] : ["utsett", o.id, o.fastId ? "Hopp over i dag" : "Utsett til i morgen"],
@@ -66,11 +69,21 @@ export function idag(data, { installer, foer }) {
         <input type="text" id="navn" name="navn" maxlength="200" autocomplete="off" placeholder="For eksempel vaske bilen" required>
         <label class="felt" for="dato">Når?</label>
         <input type="date" id="dato" name="dato" value="${dag}" min="${dag}" required>
-        ${storrelser("middels")}<button>Legg til</button>
+        ${storrelser("middels")}
+        <details class="oppfolging"><summary>Legg til oppfølging</summary>
+          <p>Kommer av seg selv når du har fullført oppgaven over.</p>
+          <label class="felt" for="oppfnavn">Hva skal gjøres etterpå?</label>
+          <input type="text" id="oppfnavn" name="oppfnavn" maxlength="200" autocomplete="off" placeholder="For eksempel legge klærne på plass">
+          <div class="felter">
+            <label class="felt">Dager etterpå<input type="text" name="oppfdager" inputmode="numeric" autocomplete="off" value="1"></label>
+            <label class="felt">Størrelse<select name="oppfstorrelse">${R.STORRELSER.map((s) => `<option value="${s.id}" ${hvis(s.id === "liten", "selected")}>${s.navn}, ${s.xp} XP</option>`).join("")}</select></label>
+          </div>
+        </details>
+        <button>Legg til</button>
       </form>
     </details>
     ${hvis(senere.length, `<h2>Kommer senere</h2>${senere.map((o) => `<div class="oppgave">
-      <div class="navn">${trygg(o.navn)}<small>${stor(R.langDato(o.dato))}${hvis(o.dato.slice(0, 4) !== dag.slice(0, 4), ` ${o.dato.slice(0, 4)}`)}, +${o.xp} XP</small></div>
+      <div class="navn">${trygg(o.navn)}<small>${stor(R.langDato(o.dato))}${hvis(o.dato.slice(0, 4) !== dag.slice(0, 4), ` ${o.dato.slice(0, 4)}`)}, +${o.xp} XP</small>${etterpaa(o)}</div>
       ${prikker(o.navn, [["hentTilIDag", o.id, "Flytt til i dag"], ["slett", o.id, "Slett", true]])}</div>`).join("")}`)}`,
   };
 }
@@ -106,36 +119,46 @@ export function kalender(data, { valgt }) {
 
 // ---------- Statistikk (åpnes fra kalenderen) ----------
 
+const ANTALL_DAGER = 7, ANTALL_OPPGAVER = 5; // hvor mye som vises
+
 export function statistikk(data) {
-  // Slår sammen alt som har samme dato eller samme navn
-  const samle = (felt) => {
-    const rader = new Map();
-    for (const f of data.fullfort) {
-      const r = rader.get(f[felt]) ?? { navn: f[felt], antall: 0, xp: 0 };
-      r.antall++;
-      r.xp += f.xp;
-      rader.set(f[felt], r);
-    }
-    return [...rader.values()];
-  };
-  const dager = samle("dato").sort((a, b) => (a.navn < b.navn ? 1 : -1));
-  const oppgaver = samle("navn").sort((a, b) => b.xp - a.xp);
-  const total = `<tfoot><tr><th scope="row">Totalt</th><td>${data.fullfort.length}</td><td>${sum(data.fullfort)}</td></tr></tfoot>`;
-  const tabell = (forste, rader, vis) => `<table class="tabell">
+  const topp = tittel("Statistikk"), tilbake = '<button class="tilbake" data-gjor="side" data-id="kalender">‹ Kalender</button>';
+  if (!data.fullfort.length) return { topp, innhold: `${tilbake}<p>Ingenting å vise ennå. Fullfør en oppgave først.</p>` };
+
+  // De siste dagene, også de uten XP. Nyeste øverst
+  const dager = Array.from({ length: ANTALL_DAGER }, (_, i) => {
+    const dato = R.leggTilDager(R.iDag(), -i), denne = data.fullfort.filter((f) => f.dato === dato);
+    return { navn: `${stor(R.UKEDAGER[R.ukedag(dato)])} ${R.kortDato(dato)}`, antall: denne.length, xp: sum(denne) };
+  });
+
+  // Alle oppgaver slått sammen på navn, de med mest XP øverst
+  const perOppgave = new Map();
+  for (const f of data.fullfort) {
+    const r = perOppgave.get(f.navn) ?? { navn: f.navn, antall: 0, xp: 0 };
+    r.antall++;
+    r.xp += f.xp;
+    perOppgave.set(f.navn, r);
+  }
+  const beste = [...perOppgave.values()].filter((r) => r.navn !== "Målinger" || R.aktiveMaalinger(data).length).sort((a, b) => b.xp - a.xp).slice(0, ANTALL_OPPGAVER);
+
+  const tabell = (forste, rader, bunn = "") => `<table class="tabell">
     <thead><tr><th scope="col">${forste}</th><th scope="col">Antall</th><th scope="col">XP</th></tr></thead>
-    <tbody>${rader.map((r) => `<tr><td>${vis(r.navn)}</td><td>${r.antall}</td><td>${r.xp}</td></tr>`).join("")}</tbody>${total}</table>`;
+    <tbody>${rader.map((r) => `<tr><td>${trygg(r.navn)}</td><td>${r.antall}</td><td>${r.xp}</td></tr>`).join("")}</tbody>${bunn}</table>`;
   return {
-    topp: tittel("Statistikk"),
-    innhold: `<button class="tilbake" data-gjor="side" data-id="kalender">‹ Kalender</button>
-    ${dager.length ? `<h2>XP per dag</h2>${tabell("Dato", dager, (d) => `${R.kortDato(d)} ${d.slice(0, 4)}`)}
-    <h2>XP per oppgave</h2>${tabell("Oppgave", oppgaver, trygg)}` : "<p>Ingenting å vise ennå. Fullfør en oppgave først.</p>"}`,
+    topp,
+    innhold: `${tilbake}
+    <h2>Siste ${ANTALL_DAGER} dager</h2>
+    ${tabell("Dag", dager, `<tfoot><tr><th scope="row">Totalt</th><td>${dager.reduce((n, d) => n + d.antall, 0)}</td><td>${sum(dager)}</td></tr></tfoot>`)}
+    <h2>Topp ${ANTALL_OPPGAVER} oppgaver</h2>
+    ${tabell("Oppgave", beste)}
+    <p class="dempet" style="margin-top: 12px">Siden start: <b>${sum(data.fullfort)} XP</b> på ${data.fullfort.length} fullførte</p>`,
   };
 }
 
 // ---------- Mål ----------
 
 export function maal(data, { fane, endrerMaaling, visAlle }) {
-  const typer = R.MAALINGER.filter((m) => m.id !== "fett" || data.innstillinger.fett);
+  const typer = R.aktiveMaalinger(data);
   const type = typer.find((m) => m.id === fane) ?? typer[0];
   const punkter = data.maalinger.filter((m) => m[type.id] != null).map((m) => ({ dato: m.dato, v: m[type.id] })).sort((a, b) => (a.dato < b.dato ? -1 : 1));
   return {
@@ -208,18 +231,21 @@ export function faste(data, { endrer }) {
 // ---------- Innstillinger ----------
 
 export function innstillinger(data) {
-  const i = data.innstillinger;
+  const i = data.innstillinger, medMaal = R.aktiveMaalinger(data).filter((m) => m.maal);
   return {
     topp: tittel("Innstillinger"),
-    innhold: `<form data-skjema="innstillinger">
-      <div class="felter" style="margin: 0">${R.MAALINGER.filter((m) => m.maal).map((m) =>
-        `<label class="felt">${m.maalnavn} (${m.enhet})<input type="text" name="${m.maal}" inputmode="decimal" autocomplete="off" placeholder="Valgfritt" value="${i[m.maal] == null ? "" : String(i[m.maal]).replace(".", ",")}"></label>`).join("")}</div>
-      <p class="dempet">Vises som en stiplet linje i grafene.</p>
+    innhold: `<form data-skjema="innstillinger" class="innstillinger">
       <label class="bryter"><span>Lyder<small>Når du fullfører noe eller når et nytt nivå.</small></span><input type="checkbox" name="lyd" ${hvis(i.lyd !== false, "checked")}></label>
       <label class="bryter"><span>Effekter<small>Konfetti, XP som svever og deler som faller på plass.</small></span><input type="checkbox" name="effekter" ${hvis(i.effekter !== false, "checked")}></label>
-      <label class="bryter"><span>Registrere fettprosent<small>Fjern krysset hvis du ikke måler det.</small></span><input type="checkbox" name="fett" ${hvis(i.fett, "checked")}></label>
+      <h2>Målinger</h2>
+      <p class="dempet">Velg hva du vil registrere. Skrur du av alle, forsvinner Mål fra menyen. Det du har registrert, blir spart.</p>
+      ${R.MAALINGER.map((m) => `<label class="bryter"><span>${m.langtNavn ?? m.navn}</span><input type="checkbox" name="${m.id}" ${hvis(i[m.id] !== false, "checked")}></label>`).join("")}
+      ${hvis(medMaal.length, () => `<div class="felter" style="margin: 0">${medMaal.map((m) =>
+        `<label class="felt">${m.maalnavn} (${m.enhet})<input type="text" name="${m.maal}" inputmode="decimal" autocomplete="off" placeholder="Valgfritt" value="${i[m.maal] == null ? "" : String(i[m.maal]).replace(".", ",")}"></label>`).join("")}</div>
+      <p class="dempet" style="margin-bottom: 18px">Vises som en stiplet linje i grafen.</p>`)}
       <button class="bred">Lagre innstillinger</button>
       <button type="button" class="lys" data-gjor="proveFeiring">Prøv feiringen</button>
+      ${hvis(data.maalinger.length, '<button type="button" class="lys fare" data-gjor="slettMaalinger">Slett alle målinger</button>')}
     </form>
     <h2 style="border: 0; padding: 0; margin-top: 36px">Sikkerhetskopi</h2>
     <p class="dempet">Alt ligger bare på denne telefonen. ${data.sisteKopi ? `Siste kopi: ${R.kortDato(data.sisteKopi)}.` : "Du har ikke tatt kopi ennå."}</p>

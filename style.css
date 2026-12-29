@@ -79,7 +79,7 @@ legend { margin-bottom: 8px; padding: 0; font-weight: 600; }
 @media (max-height: 700px) { .hus svg { height: 220px; } }
 
 /* Menyen nederst */
-.meny { flex-shrink: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: #fff; border-top: 1px solid #c3cbc0; padding: 0 max(0px, calc(50% - 240px)) env(safe-area-inset-bottom); }
+.meny { flex-shrink: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: #fff; border-top: 1px solid #c3cbc0; padding: 0 max(0px, calc(50% - 240px)) env(safe-area-inset-bottom); }
 .meny a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 64px; color: #5b6861; font-size: 12px; font-weight: 500; text-decoration: none; }
 .meny a[aria-current] { color: #2f4e3e; font-weight: 700; }
 .meny svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -199,3 +199,15 @@ dialog p { margin: 0 0 20px; }
 /* Rette en måling */
 .rett input { width: 84px; height: 44px; padding: 0 10px; border: 1.5px solid #6f7f76; border-radius: 8px; background: #fff; color: inherit; font: inherit; }
 .rett .avbryt { padding: 0 4px; background: none; color: var(--gronn); font-weight: 500; }
+
+/* Oppfølging i skjemaet for ny oppgave */
+.oppfolging { margin-bottom: 18px; }
+.oppfolging summary { padding: 10px 0; color: var(--gronn); font-weight: 600; cursor: pointer; }
+.oppfolging p { margin: 0 0 14px; font-size: 15px; color: var(--dempet); }
+.oppfolging .felter { margin: 0; }
+.ny .oppfolging .felt input { margin: 6px 0 0; font-weight: 400; }
+.oppfolging select { width: 100%; height: 48px; margin-top: 6px; padding: 0 10px; border: 1.5px solid #6f7f76; border-radius: 8px; background: #fff; color: inherit; font: inherit; font-weight: 400; }
+
+/* Innstillinger */
+.innstillinger > .bryter:first-child { margin-top: 0; border-top: 0; }
+.innstillinger h2 { margin-top: 32px; border: 0; padding: 0; }

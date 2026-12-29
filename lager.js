@@ -14,10 +14,10 @@ export function tomtLager() {
       { id: 2, navn: "Drikke vann", xp: 5, dager: "0123456" },
       { id: 3, navn: "Rydde kjøkkenet", xp: 10, dager: "0123456" },
     ],
-    oppgaver: [], // { id, navn, xp, dato, fastId, skjult }
+    oppgaver: [], // { id, navn, xp, dato, fastId, skjult, oppfolging: { navn, xp, dager }, etterId }
     fullfort: [], // { id, oppgaveId, navn, xp, dato }
     maalinger: [], // { dato, vekt, midje, fett }
-    innstillinger: { maalvekt: null, maalmidje: null, fett: true, lyd: true, effekter: true },
+    innstillinger: { maalvekt: null, maalmidje: null, vekt: true, midje: true, fett: true, lyd: true, effekter: true },
   };
 }
 
@@ -93,10 +93,11 @@ export function lesKopi(tekst) {
     startet: dato(d.startet),
     sisteKopi: d.sisteKopi == null ? null : dato(d.sisteKopi),
     faste: liste(d.faste).map((f) => ({ id: heltall(f.id), navn: navn(f.navn), xp: heltall(f.xp), dager: dager(f.dager) })),
-    oppgaver: liste(d.oppgaver).map((o) => ({ id: heltall(o.id), navn: navn(o.navn), xp: heltall(o.xp), dato: dato(o.dato), fastId: idEllerTom(o.fastId), skjult: !!o.skjult })),
+    oppgaver: liste(d.oppgaver).map((o) => ({ id: heltall(o.id), navn: navn(o.navn), xp: heltall(o.xp), dato: dato(o.dato), fastId: idEllerTom(o.fastId), skjult: !!o.skjult, etterId: idEllerTom(o.etterId),
+      oppfolging: o.oppfolging == null ? null : { navn: navn(o.oppfolging.navn), xp: heltall(o.oppfolging.xp), dager: heltall(o.oppfolging.dager) } })),
     fullfort: liste(d.fullfort).map((f) => ({ id: heltall(f.id), oppgaveId: idEllerTom(f.oppgaveId), fastId: idEllerTom(f.fastId), navn: navn(f.navn), xp: heltall(f.xp), dato: dato(f.dato) })),
     maalinger: liste(d.maalinger).map((m) => ({ dato: dato(m.dato), vekt: maal(m.vekt), midje: maal(m.midje), fett: maal(m.fett) })),
-    innstillinger: { maalvekt: maal(d.innstillinger?.maalvekt), maalmidje: maal(d.innstillinger?.maalmidje), fett: d.innstillinger?.fett !== false, lyd: d.innstillinger?.lyd !== false, effekter: d.innstillinger?.effekter !== false },
+    innstillinger: { maalvekt: maal(d.innstillinger?.maalvekt), maalmidje: maal(d.innstillinger?.maalmidje), vekt: d.innstillinger?.vekt !== false, midje: d.innstillinger?.midje !== false, fett: d.innstillinger?.fett !== false, lyd: d.innstillinger?.lyd !== false, effekter: d.innstillinger?.effekter !== false },
   };
   const ider = [...ny.faste, ...ny.oppgaver, ...ny.fullfort].map((x) => x.id);
   ny.nesteId = ider.reduce((a, b) => Math.max(a, b), 0) + 1;

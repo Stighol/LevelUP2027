@@ -13,7 +13,7 @@ function tegn({ tilTopps = false } = {}) {
   const { topp, innhold } = sider[visning.side](data, visning);
   $("topp").innerHTML = topp;
   $("innhold").innerHTML = innhold;
-  $("meny").innerHTML = sider.meny(visning.side);
+  $("meny").innerHTML = sider.meny(visning.side, data);
   if (tilTopps) $("innhold").parentElement.scrollTop = 0;
 }
 
@@ -63,7 +63,7 @@ async function lagreMedAngre(tekst, endring) {
 
 const finn = (liste, id) => liste.find((x) => x.id === Number(id));
 // Målingen som vises på Mål-sida akkurat nå
-const maaltype = () => R.MAALINGER.find((m) => m.id === visning.fane && (m.id !== "fett" || data.innstillinger.fett)) ?? R.MAALINGER[0];
+const maaltype = () => R.aktiveMaalinger(data).find((m) => m.id === visning.fane) ?? R.aktiveMaalinger(data)[0];
 const erFullfort = (d, id) => d.fullfort.some((f) => f.oppgaveId === Number(id));
 
 // ---------- Knapper ----------
@@ -85,11 +85,25 @@ const knapper = {
     });
   },
 
-  fullfor: (id, knapp) => lagreMedFeiring((d) => {
-    const o = finn(d.oppgaver, id);
-    if (o && !erFullfort(d, id)) d.fullfort.push({ id: d.nesteId++, oppgaveId: o.id, fastId: o.fastId, navn: o.navn, xp: o.xp, dato: R.iDag() });
-  }, midtPaa(knapp)),
-  angre: (id) => lagre((d) => { d.fullfort = d.fullfort.filter((f) => f.oppgaveId !== Number(id)); }),
+  fullfor: async (id, knapp) => {
+    let neste = null;
+    await lagreMedFeiring((d) => {
+      const o = finn(d.oppgaver, id);
+      if (!o || erFullfort(d, id)) return;
+      d.fullfort.push({ id: d.nesteId++, oppgaveId: o.id, fastId: o.fastId, navn: o.navn, xp: o.xp, dato: R.iDag() });
+      // Har oppgaven en oppfølging, legges den inn nå (men aldri to ganger)
+      const { oppfolging } = o;
+      if (!oppfolging || d.oppgaver.some((x) => x.etterId === o.id)) return;
+      neste = { id: d.nesteId++, navn: oppfolging.navn, xp: oppfolging.xp, dato: R.leggTilDager(R.iDag(), oppfolging.dager), fastId: null, skjult: false, oppfolging: null, etterId: o.id };
+      d.oppgaver.push(neste);
+    }, midtPaa(knapp));
+    if (neste) beskjed(neste.dato === R.iDag() ? `Neste: ${neste.navn}.` : `${neste.navn} kommer ${R.langDato(neste.dato)}.`);
+  },
+  angre: (id) => { $("beskjed").innerHTML = ""; return lagre((d) => {
+    d.fullfort = d.fullfort.filter((f) => f.oppgaveId !== Number(id));
+    // Oppfølgingen fjernes også, hvis den ikke alt er gjort
+    d.oppgaver = d.oppgaver.filter((o) => o.etterId !== Number(id) || erFullfort(d, o.id));
+  }); },
 
   utsett: (id) => {
     const o = finn(data.oppgaver, id);
@@ -123,6 +137,8 @@ const knapper = {
     lyd: document.querySelector("[name=lyd]").checked,
     effekter: document.querySelector("[name=effekter]").checked,
   } }),
+  // Fjerner bare tallene. XP-en for å ha registrert blir stående
+  slettMaalinger: () => lagreMedAngre("Alle målinger er slettet.", (d) => { d.maalinger = []; }),
   kopi: () => { $("varsel").close(); return taKopi(); },
   lukkVarsel: () => $("varsel").close(),
   hentKopi: () => $("kopifil").click(),
@@ -149,7 +165,14 @@ const skjema = {
     if (!navn) return beskjed("Skriv inn hva du skal gjøre først.");
     // Datoen kan være fram i tid. Er feltet tomt eller datoen passert, gjelder i dag
     const valgt = f.get("dato"), dato = valgt > R.iDag() ? valgt : R.iDag();
-    await lagre((d) => { d.oppgaver.push({ id: d.nesteId++, navn, xp: s.xp, dato, fastId: null, skjult: false }); });
+    let oppfolging = null;
+    const oppfnavn = f.get("oppfnavn").trim();
+    if (oppfnavn) {
+      const dager = f.get("oppfdager").trim();
+      if (!/^\d{1,3}$/.test(dager) || Number(dager) > 365) return beskjed("Dager etterpå må være et helt tall fra 0 til 365.");
+      oppfolging = { navn: oppfnavn, xp: R.STORRELSER.find((x) => x.id === f.get("oppfstorrelse")).xp, dager: Number(dager) };
+    }
+    await lagre((d) => { d.oppgaver.push({ id: d.nesteId++, navn, xp: s.xp, dato, fastId: null, skjult: false, oppfolging, etterId: null }); });
     if (dato > R.iDag()) beskjed(`${navn} kommer ${R.langDato(dato)}.`);
   },
 
@@ -197,12 +220,12 @@ const skjema = {
 
   innstillinger: async (f) => {
     const maal = {};
-    for (const m of R.MAALINGER.filter((x) => x.maal)) {
+    for (const m of R.MAALINGER.filter((x) => x.maal && f.has(x.maal))) { // feltet vises bare når målingen er på
       const tekst = f.get(m.maal).trim(), tall = tekst ? R.lesTall(tekst) : null;
       if (tekst && (tall === null || tall < m.lav || tall > m.hoy)) return beskjed(`${m.maalnavn} må være et tall mellom ${m.lav} og ${m.hoy}.`);
       maal[m.maal] = tall;
     }
-    await lagre((d) => { d.innstillinger = { ...maal, fett: f.has("fett"), lyd: f.has("lyd"), effekter: f.has("effekter") }; });
+    await lagre((d) => { Object.assign(d.innstillinger, maal, { lyd: f.has("lyd"), effekter: f.has("effekter") }, Object.fromEntries(R.MAALINGER.map((m) => [m.id, f.has(m.id)]))); });
     beskjed("Innstillingene er lagret.");
   },
 };
