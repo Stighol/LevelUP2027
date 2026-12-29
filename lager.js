@@ -68,7 +68,7 @@ function nyDag(data) {
     const finnes = data.oppgaver.some((o) => o.fastId === f.id && o.dato === dag)
       || data.fullfort.some((x) => x.fastId === f.id && x.dato === dag);
     if (!finnes && f.dager.includes(String(ukedag(dag)))) {
-      data.oppgaver.push({ id: data.nesteId++, navn: f.navn, xp: f.xp, dato: dag, fastId: f.id, skjult: false });
+      data.oppgaver.push({ id: data.nesteId++, navn: f.navn, xp: f.xp, dato: dag, fastId: f.id, skjult: false, oppfolging: f.oppfolging ?? null, etterId: null });
     }
   }
 }
@@ -87,14 +87,16 @@ export function lesKopi(tekst) {
   const liste = (v) => (Array.isArray(v) ? v : odelagt());
   const dager = (v) => (typeof v === "string" && /^[0-6]{1,7}$/.test(v) ? UKEDAGER.map((_, i) => i).filter((i) => v.includes(i)).join("") : odelagt());
 
+  const oppfolging = (v) => (v == null ? null : { navn: navn(v.navn), xp: heltall(v.xp), dager: heltall(v.dager) });
+
   const ny = {
     app: "levelup",
     versjon: 1,
     startet: dato(d.startet),
     sisteKopi: d.sisteKopi == null ? null : dato(d.sisteKopi),
-    faste: liste(d.faste).map((f) => ({ id: heltall(f.id), navn: navn(f.navn), xp: heltall(f.xp), dager: dager(f.dager) })),
+    faste: liste(d.faste).map((f) => ({ id: heltall(f.id), navn: navn(f.navn), xp: heltall(f.xp), dager: dager(f.dager), oppfolging: oppfolging(f.oppfolging) })),
     oppgaver: liste(d.oppgaver).map((o) => ({ id: heltall(o.id), navn: navn(o.navn), xp: heltall(o.xp), dato: dato(o.dato), fastId: idEllerTom(o.fastId), skjult: !!o.skjult, etterId: idEllerTom(o.etterId),
-      oppfolging: o.oppfolging == null ? null : { navn: navn(o.oppfolging.navn), xp: heltall(o.oppfolging.xp), dager: heltall(o.oppfolging.dager) } })),
+      oppfolging: oppfolging(o.oppfolging) })),
     fullfort: liste(d.fullfort).map((f) => ({ id: heltall(f.id), oppgaveId: idEllerTom(f.oppgaveId), fastId: idEllerTom(f.fastId), navn: navn(f.navn), xp: heltall(f.xp), dato: dato(f.dato) })),
     maalinger: liste(d.maalinger).map((m) => ({ dato: dato(m.dato), vekt: maal(m.vekt), midje: maal(m.midje), fett: maal(m.fett) })),
     innstillinger: { maalvekt: maal(d.innstillinger?.maalvekt), maalmidje: maal(d.innstillinger?.maalmidje), vekt: d.innstillinger?.vekt !== false, midje: d.innstillinger?.midje !== false, fett: d.innstillinger?.fett !== false, lyd: d.innstillinger?.lyd !== false, effekter: d.innstillinger?.effekter !== false },

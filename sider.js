@@ -30,6 +30,17 @@ const storrelser = (valgt) => `<fieldset><legend>Hvor mye krever det?</legend>${
 const omDager = (n) => (n === 0 ? "samme dag" : n === 1 ? "dagen etter" : `${n} dager etter`);
 const etterpaa = (o) => hvis(o.oppfolging, () => `<small>Etterpå: ${trygg(o.oppfolging.navn)}, ${omDager(o.oppfolging.dager)}</small>`);
 
+// Brukes både for vanlige og faste oppgaver. o = oppfølgingen som finnes fra før, hvis noen
+const oppfolgingsfelt = (o) => `<details class="oppfolging" ${hvis(o, "open")}><summary>${o ? "Oppfølging" : "Legg til oppfølging"}</summary>
+  <p>Kommer av seg selv når du har fullført oppgaven over.${hvis(o, " Tøm feltet for å fjerne den.")}</p>
+  <label class="felt" for="oppfnavn">Hva skal gjøres etterpå?</label>
+  <input type="text" id="oppfnavn" name="oppfnavn" maxlength="200" autocomplete="off" value="${trygg(o?.navn)}" placeholder="For eksempel legge klærne på plass">
+  <div class="felter">
+    <label class="felt">Dager etterpå<input type="text" name="oppfdager" inputmode="numeric" autocomplete="off" value="${o?.dager ?? 1}"></label>
+    <label class="felt">Størrelse<select name="oppfstorrelse">${R.STORRELSER.map((s) => `<option value="${s.id}" ${hvis(o ? s.xp === o.xp : s.id === "liten", "selected")}>${s.navn}, ${s.xp} XP</option>`).join("")}</select></label>
+  </div>
+</details>`;
+
 // ---------- I dag ----------
 
 export function idag(data, { installer, foer }) {
@@ -70,15 +81,7 @@ export function idag(data, { installer, foer }) {
         <label class="felt" for="dato">Når?</label>
         <input type="date" id="dato" name="dato" value="${dag}" min="${dag}" required>
         ${storrelser("middels")}
-        <details class="oppfolging"><summary>Legg til oppfølging</summary>
-          <p>Kommer av seg selv når du har fullført oppgaven over.</p>
-          <label class="felt" for="oppfnavn">Hva skal gjøres etterpå?</label>
-          <input type="text" id="oppfnavn" name="oppfnavn" maxlength="200" autocomplete="off" placeholder="For eksempel legge klærne på plass">
-          <div class="felter">
-            <label class="felt">Dager etterpå<input type="text" name="oppfdager" inputmode="numeric" autocomplete="off" value="1"></label>
-            <label class="felt">Størrelse<select name="oppfstorrelse">${R.STORRELSER.map((s) => `<option value="${s.id}" ${hvis(s.id === "liten", "selected")}>${s.navn}, ${s.xp} XP</option>`).join("")}</select></label>
-          </div>
-        </details>
+        ${oppfolgingsfelt()}
         <button>Legg til</button>
       </form>
     </details>
@@ -212,7 +215,7 @@ export function faste(data, { endrer }) {
     topp: tittel("Faste gjøremål"),
     innhold: `<p style="margin: 0">Disse kommer av seg selv i dagens liste på dagene du velger.</p>
     <h2>Gjøremål</h2>
-    ${data.faste.map((x) => `<div class="oppgave"><div class="navn">${trygg(x.navn)}<small>+${x.xp} XP, ${R.dagerSomTekst(x.dager)}</small></div>
+    ${data.faste.map((x) => `<div class="oppgave"><div class="navn">${trygg(x.navn)}<small>+${x.xp} XP, ${R.dagerSomTekst(x.dager)}</small>${etterpaa(x)}</div>
       ${prikker(x.navn, [["endreFast", x.id, "Endre"], ["slettFast", x.id, "Slett for godt", true]])}</div>`).join("") || '<p class="dempet">Ingen faste gjøremål ennå.</p>'}
     <details class="ny" id="skjema" ${hvis(f, "open")}><summary>${f ? "Endre gjøremål" : "Nytt fast gjøremål"}</summary>
       <form data-skjema="fast">
@@ -222,7 +225,7 @@ export function faste(data, { endrer }) {
           ${R.UKEDAGER.map((u, i) => `<label class="dag"><input type="checkbox" name="dager" value="${i}" aria-label="${u}" ${hvis(f?.dager.includes(i), "checked")}><span>${stor(u.slice(0, 2))}</span></label>`).join("")}
         </fieldset>
         <div class="snarvei"><button type="button" data-gjor="velgDager" data-id="01234">Mandag til fredag</button><button type="button" data-gjor="velgDager" data-id="0123456">Hver dag</button></div>
-        ${storrelser(storrelse)}<button>${f ? "Lagre endringer" : "Legg til"}</button>
+        ${storrelser(storrelse)}${oppfolgingsfelt(f?.oppfolging)}<button>${f ? "Lagre endringer" : "Legg til"}</button>
       </form>
     </details>`,
   };

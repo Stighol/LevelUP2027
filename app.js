@@ -152,6 +152,17 @@ const knapper = {
 
 // ---------- Skjema ----------
 
+// Leser oppfølgingen i skjemaet. null = ingen, false = noe er feil utfylt
+function lesOppfolging(f) {
+  const navn = f.get("oppfnavn").trim(), dager = f.get("oppfdager").trim();
+  if (!navn) return null;
+  if (!/^\d{1,3}$/.test(dager) || Number(dager) > 365) {
+    beskjed("Dager etterpå må være et helt tall fra 0 til 365.");
+    return false;
+  }
+  return { navn, xp: R.STORRELSER.find((s) => s.id === f.get("oppfstorrelse")).xp, dager: Number(dager) };
+}
+
 const skjema = {
   rettMaaling: async (f) => {
     const type = maaltype(), tall = R.lesTall(f.get("verdi")), dato = visning.endrerMaaling;
@@ -165,13 +176,8 @@ const skjema = {
     if (!navn) return beskjed("Skriv inn hva du skal gjøre først.");
     // Datoen kan være fram i tid. Er feltet tomt eller datoen passert, gjelder i dag
     const valgt = f.get("dato"), dato = valgt > R.iDag() ? valgt : R.iDag();
-    let oppfolging = null;
-    const oppfnavn = f.get("oppfnavn").trim();
-    if (oppfnavn) {
-      const dager = f.get("oppfdager").trim();
-      if (!/^\d{1,3}$/.test(dager) || Number(dager) > 365) return beskjed("Dager etterpå må være et helt tall fra 0 til 365.");
-      oppfolging = { navn: oppfnavn, xp: R.STORRELSER.find((x) => x.id === f.get("oppfstorrelse")).xp, dager: Number(dager) };
-    }
+    const oppfolging = lesOppfolging(f);
+    if (oppfolging === false) return;
     await lagre((d) => { d.oppgaver.push({ id: d.nesteId++, navn, xp: s.xp, dato, fastId: null, skjult: false, oppfolging, etterId: null }); });
     if (dato > R.iDag()) beskjed(`${navn} kommer ${R.langDato(dato)}.`);
   },
@@ -179,12 +185,14 @@ const skjema = {
   fast: async (f) => {
     const navn = f.get("navn").trim(), dager = f.getAll("dager").sort().join(""), s = R.STORRELSER.find((x) => x.id === f.get("storrelse"));
     if (!navn || !dager) return beskjed("Skriv inn et navn og velg minst én dag.");
+    const oppfolging = lesOppfolging(f);
+    if (oppfolging === false) return;
     const id = visning.endrer;
     visning.endrer = null;
     await lagre((d) => {
       const fast = finn(d.faste, id);
-      if (!fast) { d.faste.push({ id: d.nesteId++, navn, xp: s.xp, dager }); return; }
-      Object.assign(fast, { navn, xp: s.xp, dager });
+      if (!fast) { d.faste.push({ id: d.nesteId++, navn, xp: s.xp, dager, oppfolging }); return; }
+      Object.assign(fast, { navn, xp: s.xp, dager, oppfolging });
       // Dagens utgave lages på nytt, hvis den ikke er fullført eller hoppet over
       d.oppgaver = d.oppgaver.filter((o) => o.fastId !== id || o.skjult || erFullfort(d, o.id));
     });
