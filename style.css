@@ -119,7 +119,7 @@ main { max-width: 480px; margin: 0 auto; padding: 20px 24px 140px; }
 h2 { margin: 24px 0 0; padding-bottom: 10px; font-size: 19px; border-bottom: 1.5px solid var(--tekst); }
 
 /* Oppgavene */
-.oppgave { display: flex; align-items: center; gap: 8px; min-height: 68px; border-bottom: 1px solid var(--linje); }
+.oppgave { display: flex; align-items: center; gap: 8px; min-height: 68px; padding: 8px 0; border-bottom: 1px solid var(--linje); }
 .navn { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .navn small { display: block; font-size: 15px; font-weight: 400; color: var(--dempet); }
 .ferdig .navn { color: var(--dempet); }
@@ -295,7 +295,8 @@ dialog p { margin: 0 0 20px; }
 .oppfolging p { margin: 0 0 14px; font-size: 15px; color: var(--dempet); }
 .oppfolging .felter { margin: 0; }
 .ny .oppfolging .felt input { margin: 6px 0 0; font-weight: 400; }
-.oppfolging select { width: 100%; height: 48px; margin-top: 6px; padding: 0 10px; border: 1.5px solid var(--feltkant); border-radius: 8px; background: var(--felt); color: inherit; font: inherit; font-weight: 400; }
+[data-del=maaned] { margin-bottom: 18px; }
+.felt select { width: 100%; height: 48px; margin-top: 6px; padding: 0 10px; border: 1.5px solid var(--feltkant); border-radius: 8px; background: var(--felt); color: inherit; font: inherit; font-weight: 400; }
 
 /* Innstillinger */
 .innstillinger > .bryter:first-child { margin-top: 0; border-top: 0; }

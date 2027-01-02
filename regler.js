@@ -69,6 +69,54 @@ export function dagerSomTekst(dager) {
   return [...dager].map((d) => UKEDAGER[d].slice(0, 3)).join(", ");
 }
 
+// ---------- Månedlige gjøremål, for eksempel første mandag hver 3. måned ----------
+// Regelen er { uke: 1–4 eller 5 for siste, hver: antall måneder mellom, fra: "2027-01" }
+
+export const UKER = ["første", "andre", "tredje", "fjerde", "siste"];
+export const INTERVALLER = [
+  { hver: 1, navn: "Hver måned" }, { hver: 2, navn: "Annenhver måned" }, { hver: 3, navn: "Hver 3. måned" },
+  { hver: 4, navn: "Hver 4. måned" }, { hver: 6, navn: "Hver 6. måned" }, { hver: 12, navn: "Én gang i året" },
+];
+const maanedNr = (tekst) => Number(tekst.slice(0, 4)) * 12 + Number(tekst.slice(5, 7)) - 1;
+const maanedTekst = (nr) => `${Math.floor(nr / 12)}-${String((nr % 12) + 1).padStart(2, "0")}`;
+export const leggTilMaaneder = (maaned, antall) => maanedTekst(maanedNr(maaned) + antall);
+
+// Datoen gjøremålet faller på i én bestemt måned
+function dagIMaaned({ dager, maaned }, nr) {
+  const forste = `${maanedTekst(nr)}-01`, treff = leggTilDager(forste, (Number(dager) - ukedag(forste) + 7) % 7);
+  if (maaned.uke < 5) return leggTilDager(treff, 7 * (maaned.uke - 1));
+  const femte = leggTilDager(treff, 28);
+  return femte.slice(0, 7) === treff.slice(0, 7) ? femte : leggTilDager(treff, 21);
+}
+// Siste gang det skulle komme, til og med "dag". null hvis det ikke har startet
+export function forrigeGang(fast, dag) {
+  const { hver, fra } = fast.maaned, start = maanedNr(fra);
+  let nr = maanedNr(dag);
+  nr -= (((nr - start) % hver) + hver) % hver;
+  if (nr >= start && dagIMaaned(fast, nr) > dag) nr -= hver;
+  return nr >= start ? dagIMaaned(fast, nr) : null;
+}
+// Første gang det kommer, fra og med "dag"
+export function nesteGang(fast, dag) {
+  const { hver, fra } = fast.maaned, start = maanedNr(fra), naa = maanedNr(dag);
+  let nr = start + Math.max(0, Math.ceil((naa - start) / hver)) * hver;
+  if (dagIMaaned(fast, nr) < dag) nr += hver;
+  return dagIMaaned(fast, nr);
+}
+// Første måned i rekka som ikke er passert. Brukes når du endrer et gjøremål
+export function startMaaned({ hver, fra }) {
+  const igjen = maanedNr(iDag()) - maanedNr(fra);
+  return igjen <= 0 ? fra : leggTilMaaneder(fra, Math.ceil(igjen / hver) * hver);
+}
+export function naarSomTekst(fast) {
+  if (!fast.maaned) return dagerSomTekst(fast.dager);
+  const { uke, hver, fra } = fast.maaned, dag = `${UKER[uke - 1]} ${UKEDAGER[fast.dager]}`;
+  if (hver === 12) return `${dag} i ${MAANEDER[Number(fra.slice(5)) - 1]}`;
+  return `${dag} ${hver === 1 ? "i måneden" : hver === 2 ? "annenhver måned" : `hver ${hver}. måned`}`;
+}
+// "mandag 11. januar", med årstall når det ikke er i år
+export const langDatoAar = (tekst) => langDato(tekst) + (tekst.slice(0, 4) === iDag().slice(0, 4) ? "" : ` ${tekst.slice(0, 4)}`);
+
 // ---------- Tall ----------
 
 export function lesTall(tekst) {

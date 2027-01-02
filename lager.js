@@ -1,6 +1,6 @@
 // Databasen på telefonen (IndexedDB). Alt ligger samlet i ett objekt,
 // og sikkerhetskopien er det samme objektet lagret som en fil.
-import { iDag, ukedag, UKEDAGER } from "./regler.js";
+import { iDag, ukedag, UKEDAGER, forrigeGang } from "./regler.js";
 
 export function tomtLager() {
   return {
@@ -9,7 +9,7 @@ export function tomtLager() {
     startet: iDag(),
     sisteKopi: null,
     nesteId: 4,
-    faste: [
+    faste: [ // { id, navn, xp, dager, oppfolging, maaned: { uke, hver, fra }, sistLagt }. maaned er bare på de månedlige
       { id: 1, navn: "Gå tur", xp: 20, dager: "0123456" },
       { id: 2, navn: "Drikke vann", xp: 5, dager: "0123456" },
       { id: 3, navn: "Rydde kjøkkenet", xp: 10, dager: "0123456" },
@@ -59,15 +59,23 @@ function nyDag(data) {
   const dag = iDag();
   const erGjort = new Set(data.fullfort.map((f) => f.oppgaveId));
   const gjortFor = new Set(data.fullfort.filter((f) => f.dato < dag).map((f) => f.oppgaveId));
+  const maanedlige = new Set(data.faste.filter((f) => f.maaned).map((f) => f.id)); // disse blir stående til de er gjort
   data.oppgaver = data.oppgaver.filter((o) => {
     if (gjortFor.has(o.id)) return false;               // fullført en tidligere dag
-    if (o.fastId && o.dato < dag && !erGjort.has(o.id)) return false; // fast, men ikke rukket
+    if (o.fastId && !maanedlige.has(o.fastId) && o.dato < dag && !erGjort.has(o.id)) return false; // fast, men ikke rukket
     return !(o.skjult && o.dato < dag);
   });
   for (const f of data.faste) {
     const finnes = data.oppgaver.some((o) => o.fastId === f.id && o.dato === dag)
       || data.fullfort.some((x) => x.fastId === f.id && x.dato === dag);
-    if (!finnes && f.dager.includes(String(ukedag(dag)))) {
+    let kommer = f.dager.includes(String(ukedag(dag)));
+    if (f.maaned) {
+      // Kommer også hvis appen ikke var åpnet på selve dagen. sistLagt hindrer at samme gang kommer to ganger
+      const gang = forrigeGang(f, dag);
+      kommer = gang !== null && gang > f.sistLagt && !data.oppgaver.some((o) => o.fastId === f.id && !erGjort.has(o.id));
+      if (gang !== null && gang > f.sistLagt) f.sistLagt = gang;
+    }
+    if (!finnes && kommer) {
       data.oppgaver.push({ id: data.nesteId++, navn: f.navn, xp: f.xp, dato: dag, fastId: f.id, skjult: false, oppfolging: f.oppfolging ?? null, etterId: null });
     }
   }
@@ -89,12 +97,21 @@ export function lesKopi(tekst) {
 
   const oppfolging = (v) => (v == null ? null : { navn: navn(v.navn), xp: heltall(v.xp), dager: heltall(v.dager) });
 
+  const maaned = (v) => (v == null ? null
+    : [1, 2, 3, 4, 5].includes(v.uke) && Number.isInteger(v.hver) && v.hver >= 1 && v.hver <= 12 && /^\d{4}-(0[1-9]|1[0-2])$/.test(v.fra)
+      ? { uke: v.uke, hver: v.hver, fra: v.fra } : odelagt());
+  const fast = (f) => {
+    const ut = { id: heltall(f.id), navn: navn(f.navn), xp: heltall(f.xp), dager: dager(f.dager), oppfolging: oppfolging(f.oppfolging), maaned: maaned(f.maaned) };
+    if (ut.maaned) { ut.sistLagt = dato(f.sistLagt); if (ut.dager.length !== 1) odelagt(); }
+    return ut;
+  };
+
   const ny = {
     app: "levelup",
     versjon: 1,
     startet: dato(d.startet),
     sisteKopi: d.sisteKopi == null ? null : dato(d.sisteKopi),
-    faste: liste(d.faste).map((f) => ({ id: heltall(f.id), navn: navn(f.navn), xp: heltall(f.xp), dager: dager(f.dager), oppfolging: oppfolging(f.oppfolging) })),
+    faste: liste(d.faste).map(fast),
     oppgaver: liste(d.oppgaver).map((o) => ({ id: heltall(o.id), navn: navn(o.navn), xp: heltall(o.xp), dato: dato(o.dato), fastId: idEllerTom(o.fastId), skjult: !!o.skjult, etterId: idEllerTom(o.etterId),
       oppfolging: oppfolging(o.oppfolging) })),
     fullfort: liste(d.fullfort).map((f) => ({ id: heltall(f.id), oppgaveId: idEllerTom(f.oppgaveId), fastId: idEllerTom(f.fastId), navn: navn(f.navn), xp: heltall(f.xp), dato: dato(f.dato) })),

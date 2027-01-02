@@ -183,6 +183,19 @@ const knapper = {
 
 // ---------- Skjema ----------
 
+// Når et fast gjøremål skal komme: på faste ukedager, eller månedlig
+function lesNaar(f) {
+  if (f.get("type") !== "maaned") return { dager: f.getAll("dager").sort().join(""), maaned: null };
+  return { dager: f.get("maanedsdag"), maaned: { uke: Number(f.get("uke")), hver: Number(f.get("hver")), fra: f.get("fra") } };
+}
+
+// Viser riktig del av skjemaet, og datoene det gir
+function oppdaterNaar(form) {
+  const naar = lesNaar(new FormData(form));
+  for (const del of form.querySelectorAll("[data-del]")) del.hidden = (del.dataset.del === "maaned") !== !!naar.maaned;
+  if (naar.maaned) $("gangene").textContent = sider.gangene(naar);
+}
+
 // Leser oppfølgingen i skjemaet. null = ingen, false = noe er feil utfylt
 function lesOppfolging(f) {
   const navn = f.get("oppfnavn").trim(), dager = f.get("oppfdager").trim();
@@ -216,16 +229,26 @@ const skjema = {
   },
 
   fast: async (f) => {
-    const navn = f.get("navn").trim(), dager = f.getAll("dager").sort().join(""), s = R.STORRELSER.find((x) => x.id === f.get("storrelse"));
+    const navn = f.get("navn").trim(), s = R.STORRELSER.find((x) => x.id === f.get("storrelse"));
+    const { dager, maaned } = lesNaar(f);
     if (!navn || !dager) return beskjed("Skriv inn et navn og velg minst én dag.");
     const oppfolging = lesOppfolging(f);
     if (oppfolging === false) return;
     const id = visning.endrer;
     Object.assign(visning, { side: "faste", endrer: null }); // tilbake til lista
     await lagre((d) => {
+      const nytt = { navn, xp: s.xp, dager, oppfolging, maaned };
+      if (maaned) nytt.sistLagt = R.leggTilDager(R.iDag(), -1); // kan komme fra og med i dag
       const fast = finn(d.faste, id);
-      if (!fast) { d.faste.push({ id: d.nesteId++, navn, xp: s.xp, dager, oppfolging }); return; }
-      Object.assign(fast, { navn, xp: s.xp, dager, oppfolging });
+      if (!fast) { d.faste.push({ id: d.nesteId++, ...nytt }); return; }
+      const sammeNaar = maaned && fast.maaned && fast.dager === dager && JSON.stringify({ ...fast.maaned, fra: R.startMaaned(fast.maaned) }) === JSON.stringify(maaned);
+      if (sammeNaar) {
+        // Bare navn, størrelse eller oppfølging er endret. En som venter på å bli gjort, blir stående
+        Object.assign(fast, { navn, xp: s.xp, oppfolging });
+        for (const o of d.oppgaver) if (o.fastId === id && !erFullfort(d, o.id)) Object.assign(o, { navn, xp: s.xp, oppfolging });
+        return;
+      }
+      Object.assign(fast, nytt);
       // Dagens utgave lages på nytt, hvis den ikke er fullført eller hoppet over
       d.oppgaver = d.oppgaver.filter((o) => o.fastId !== id || o.skjult || erFullfort(d, o.id));
     });
@@ -358,6 +381,8 @@ document.addEventListener("submit", (e) => {
   skjema[e.target.dataset.skjema]?.(new FormData(e.target)).catch(visFeil);
 });
 document.addEventListener("change", (e) => {
+  const fast = e.target.closest("[data-skjema=fast]");
+  if (fast) oppdaterNaar(fast);
   if (e.target.id === "tema") byttTema(e.target.checked ? "morkt" : "lyst"); // virker med en gang, uten «Lagre»
   if (e.target.id === "kopifil" && e.target.files[0]) leggInnKopi(e.target.files[0]).catch(visFeil).finally(() => { e.target.value = ""; });
 });

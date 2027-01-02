@@ -49,6 +49,7 @@ export function idag(data, { installer, foer }) {
   const gjort = new Set(data.fullfort.map((f) => f.oppgaveId));
   // Det som gjenstår står øverst. Fullførte ligger nederst, med den siste du fullførte øverst av dem
   const synlige = data.oppgaver.filter((o) => !o.skjult && o.dato <= dag);
+  const maanedlige = new Set(data.faste.filter((f) => f.maaned).map((f) => f.id));
   const naarFullfort = (o) => data.fullfort.findIndex((f) => f.oppgaveId === o.id);
   const oppgaver = [
     ...synlige.filter((o) => !gjort.has(o.id)),
@@ -71,7 +72,7 @@ export function idag(data, { installer, foer }) {
         <div class="navn">${trygg(o.navn)}<small>${ferdig ? "Du fikk " : "+"}${o.xp} XP</small>${hvis(!ferdig, () => etterpaa(o))}</div>
         ${hvis(!ferdig, `<button data-gjor="fullfor" data-id="${o.id}" aria-label="Fullført: ${trygg(o.navn)}">Fullført</button>`)}
         ${prikker(o.navn, [
-          ferdig ? ["angre", o.id, "Angre"] : ["utsett", o.id, o.fastId ? "Hopp over i dag" : "Utsett til i morgen"],
+          ferdig ? ["angre", o.id, "Angre"] : ["utsett", o.id, o.fastId ? (maanedlige.has(o.fastId) ? "Hopp over denne gangen" : "Hopp over i dag") : "Utsett til i morgen"],
           ...(ferdig || o.fastId ? [] : [["velgDato", o.id, "Utsett til dato"]]),
           o.fastId ? ["slettFast", o.fastId, "Slett for godt", true] : ["slett", o.id, "Slett", true],
         ])}</div>`;
@@ -241,28 +242,57 @@ function graf(punkter, type, maal) {
 export function faste(data) {
   return {
     topp: tittel("Faste gjøremål"),
-    innhold: `<p style="margin: 0">Disse kommer av seg selv i dagens liste på dagene du velger.</p>
+    innhold: `<p style="margin: 0">Disse kommer av seg selv i dagens liste når du har valgt at de skal komme.</p>
     <button class="lys" style="margin-top: 16px" data-gjor="side" data-id="fastSkjema">Nytt fast gjøremål</button>
     <h2>Gjøremål</h2>
-    ${data.faste.map((x) => `<div class="oppgave"><div class="navn">${trygg(x.navn)}<small>+${x.xp} XP, ${R.dagerSomTekst(x.dager)}</small>${etterpaa(x)}</div>
+    ${data.faste.map((x) => `<div class="oppgave"><div class="navn">${trygg(x.navn)}<small>+${x.xp} XP, ${R.naarSomTekst(x)}</small>${hvis(x.maaned, () => `<small>Neste gang ${R.langDatoAar(R.nesteGang(x, x.sistLagt >= R.iDag() ? R.leggTilDager(x.sistLagt, 1) : R.iDag()))}</small>`)}${etterpaa(x)}</div>
       ${prikker(x.navn, [["endreFast", x.id, "Endre"], ["slettFast", x.id, "Slett for godt", true]])}</div>`).join("") || '<p class="dempet">Ingen faste gjøremål ennå.</p>'}`,
   };
+}
+
+const velg = (navn, felt, valg, valgt) => `<label class="felt">${navn}<select name="${felt}">${valg.map(([v, tekst]) =>
+  `<option value="${v}" ${hvis(String(v) === String(valgt), "selected")}>${tekst}</option>`).join("")}</select></label>`;
+
+// De tre neste gangene, så du ser at du har valgt riktig
+export function gangene(fast) {
+  const ganger = [R.nesteGang(fast, R.iDag())];
+  while (ganger.length < 3) ganger.push(R.nesteGang(fast, R.leggTilDager(ganger.at(-1), 1)));
+  const [a, b, c] = ganger.map(R.langDatoAar);
+  return `Kommer ${a}, så ${b} og ${c}. Den blir stående til du har gjort den.`;
 }
 
 // Nytt fast gjøremål, eller endre et som finnes (åpnes fra Faste)
 export function fastSkjema(data, { endrer }) {
   const f = data.faste.find((x) => x.id === endrer);
   const storrelse = R.STORRELSER.find((s) => s.xp === f?.xp)?.id ?? "middels";
+  const m = f?.maaned, maaneder = Array.from({ length: 12 }, (_, i) => R.leggTilMaaneder(R.iDag().slice(0, 7), i));
   return {
     topp: tittel(f ? "Endre gjøremål" : "Nytt gjøremål"),
     innhold: `<button class="tilbake" data-gjor="side" data-id="faste">‹ Faste</button>
     <div class="ny"><form data-skjema="fast">
       <label class="felt" for="navn">Hva skal du gjøre?</label>
       <input type="text" id="navn" name="navn" maxlength="200" autocomplete="off" value="${trygg(f?.navn)}" placeholder="For eksempel ta ut søpla" required>
-      <fieldset class="dager"><legend>Hvilke dager?</legend>
-        ${R.UKEDAGER.map((u, i) => `<label class="dag"><input type="checkbox" name="dager" value="${i}" aria-label="${u}" ${hvis(f?.dager.includes(i), "checked")}><span>${stor(u.slice(0, 2))}</span></label>`).join("")}
+      <fieldset><legend>Hvor ofte?</legend>
+        <label class="str"><input type="radio" name="type" value="uke" ${hvis(!m, "checked")}><span><b>Ukentlig</b></span></label>
+        <label class="str"><input type="radio" name="type" value="maaned" ${hvis(m, "checked")}><span><b>Månedlig</b></span></label>
       </fieldset>
-      <div class="snarvei"><button type="button" data-gjor="velgDager" data-id="01234">Mandag til fredag</button><button type="button" data-gjor="velgDager" data-id="0123456">Hver dag</button></div>
+      <div data-del="uke" ${hvis(m, "hidden")}>
+        <fieldset class="dager"><legend>Hvilke dager?</legend>
+          ${R.UKEDAGER.map((u, i) => `<label class="dag"><input type="checkbox" name="dager" value="${i}" aria-label="${u}" ${hvis(!m && f?.dager.includes(i), "checked")}><span>${stor(u.slice(0, 2))}</span></label>`).join("")}
+        </fieldset>
+        <div class="snarvei"><button type="button" data-gjor="velgDager" data-id="01234">Mandag til fredag</button><button type="button" data-gjor="velgDager" data-id="0123456">Hver dag</button></div>
+      </div>
+      <div data-del="maaned" ${hvis(!m, "hidden")}>
+        <div class="felter">
+          ${velg("Hvilken", "uke", R.UKER.map((u, i) => [i + 1, stor(u)]), m?.uke)}
+          ${velg("Ukedag", "maanedsdag", R.UKEDAGER.map((u, i) => [i, stor(u)]), m && f.dager)}
+        </div>
+        <div class="felter">
+          ${velg("Kommer", "hver", R.INTERVALLER.map((x) => [x.hver, x.navn]), m?.hver)}
+          ${velg("Fra og med", "fra", maaneder.map((x) => [x, `${stor(R.MAANEDER[Number(x.slice(5)) - 1])} ${x.slice(0, 4)}`]), m && R.startMaaned(m))}
+        </div>
+        <p class="dempet" id="gangene" role="status">${gangene(m ? { ...f, maaned: { ...m, fra: R.startMaaned(m) } } : { dager: "0", maaned: { uke: 1, hver: 1, fra: maaneder[0] } })}</p>
+      </div>
       ${storrelser(storrelse)}${oppfolgingsfelt(f?.oppfolging)}<button>${f ? "Lagre endringer" : "Legg til"}</button>
     </form></div>`,
   };
