@@ -72,13 +72,14 @@ export function idag(data, { installer, foer }) {
         ${hvis(!ferdig, `<button data-gjor="fullfor" data-id="${o.id}" aria-label="Fullført: ${trygg(o.navn)}">Fullført</button>`)}
         ${prikker(o.navn, [
           ferdig ? ["angre", o.id, "Angre"] : ["utsett", o.id, o.fastId ? "Hopp over i dag" : "Utsett til i morgen"],
+          ...(ferdig || o.fastId ? [] : [["velgDato", o.id, "Utsett til dato"]]),
           o.fastId ? ["slettFast", o.fastId, "Slett for godt", true] : ["slett", o.id, "Slett", true],
         ])}</div>`;
     }).join("") || '<p class="dempet">Ingen oppgaver i dag. Legg til en under.</p>'}
     <button class="lys" style="margin-top: 22px" data-gjor="side" data-id="nyOppgave">Ny oppgave</button>
     ${hvis(senere.length, `<h2>Kommer senere</h2>${senere.map((o) => `<div class="oppgave">
       <div class="navn">${trygg(o.navn)}<small>${stor(R.langDato(o.dato))}${hvis(o.dato.slice(0, 4) !== dag.slice(0, 4), ` ${o.dato.slice(0, 4)}`)}, +${o.xp} XP</small>${etterpaa(o)}</div>
-      ${prikker(o.navn, [["hentTilIDag", o.id, "Flytt til i dag"], ["slett", o.id, "Slett", true]])}</div>`).join("")}`)}`,
+      ${prikker(o.navn, [["hentTilIDag", o.id, "Flytt til i dag"], ["velgDato", o.id, "Endre dato"], ["slett", o.id, "Slett", true]])}</div>`).join("")}`)}`,
   };
 }
 
@@ -99,6 +100,25 @@ export function nyOppgave() {
       <button>Legg til</button>
     </form></div>`,
   };
+}
+
+// Den lille kalenderen for å flytte en oppgave. Dager før "tidligst" kan ikke velges
+export function datovelger({ navn, valgt, maaned, tidligst }) {
+  const d = R.tilDato(maaned), antall = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  const dager = Array.from({ length: antall }, (_, i) => maaned.slice(0, 8) + String(i + 1).padStart(2, "0"));
+  return `<h2 id="datotittel">${trygg(navn)}</h2>
+  <p class="dempet">Flyttes til ${R.langDato(valgt)}${hvis(valgt.slice(0, 4) !== R.iDag().slice(0, 4), ` ${valgt.slice(0, 4)}`)}</p>
+  <div class="maaned">
+    ${maaned > tidligst ? `<button data-gjor="datoMaaned" data-id="${R.leggTilDager(maaned, -1).slice(0, 8)}01" aria-label="Forrige måned">‹</button>` : "<span></span>"}
+    <b>${stor(R.MAANEDER[d.getMonth()])} ${d.getFullYear()}</b>
+    <button data-gjor="datoMaaned" data-id="${R.leggTilDager(dager.at(-1), 1)}" aria-label="Neste måned">›</button>
+  </div>
+  <div class="kalender">
+    ${["Ma", "Ti", "On", "To", "Fr", "Lø", "Sø"].map((u) => `<div class="ukedag">${u}</div>`).join("")}
+    ${"<div></div>".repeat(R.ukedag(maaned))}
+    ${dager.map((x, i) => `<button class="rute ${hvis(x === R.iDag(), "i-dag")}" data-gjor="datoDag" data-id="${x}" aria-label="${R.langDato(x)}" ${hvis(x === valgt, 'aria-current="date"')} ${hvis(x < tidligst, "disabled")}>${i + 1}</button>`).join("")}
+  </div>
+  <div class="knapperad"><button class="lys" data-gjor="lukkDato">Avbryt</button><button class="bred" data-gjor="lagreDato">Lagre</button></div>`;
 }
 
 // ---------- Kalender ----------

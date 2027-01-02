@@ -275,6 +275,16 @@ dialog::backdrop { background: rgb(34 48 42 / 0.55); }
 dialog h2 { margin: 0 0 8px; padding: 0; border: 0; font-size: 22px; }
 dialog p { margin: 0 0 20px; }
 
+/* Liten kalender for å flytte en oppgave */
+.datovelger { padding: 20px 16px 16px; }
+.datovelger h2 { overflow-wrap: anywhere; }
+.datovelger p { margin: 0 0 10px; }
+.datovelger .kalender { min-height: 316px; align-content: start; } /* plass til seks uker, så knappene står i ro */
+.datovelger .rute { height: 44px; font-size: 16px; color: var(--tekst); }
+.datovelger .rute[aria-current] { color: var(--pa-gronn); font-weight: 700; }
+.knapperad { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.knapperad .lys { margin-top: 0; }
+
 /* Rette en måling */
 .rett input { width: 84px; height: 44px; padding: 0 10px; border: 1.5px solid var(--feltkant); border-radius: 8px; background: var(--felt); color: inherit; font: inherit; }
 .rett .avbryt { padding: 0 4px; background: none; color: var(--gronn); font-weight: 500; }

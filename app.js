@@ -66,6 +66,18 @@ const finn = (liste, id) => liste.find((x) => x.id === Number(id));
 const maaltype = () => R.aktiveMaalinger(data).find((m) => m.id === visning.fane) ?? R.aktiveMaalinger(data)[0];
 const erFullfort = (d, id) => d.fullfort.some((f) => f.oppgaveId === Number(id));
 
+// Den lille kalenderen som åpnes fra «Utsett til dato»
+const datoboks = document.createElement("dialog");
+datoboks.className = "datovelger";
+datoboks.setAttribute("aria-labelledby", "datotittel");
+document.body.append(datoboks);
+let flytting = null; // oppgaven som flyttes, og dagen som er valgt så langt
+
+function tegnDatovelger(endring) {
+  Object.assign(flytting, endring);
+  datoboks.innerHTML = sider.datovelger(flytting);
+}
+
 // ---------- Knapper ----------
 
 const knapper = {
@@ -113,6 +125,24 @@ const knapper = {
       if (denne.fastId) denne.skjult = true;
       else denne.dato = R.leggTilDager(R.iDag(), 1);
     });
+  },
+  velgDato: (id, knapp) => {
+    const o = finn(data.oppgaver, id);
+    if (!o) return;
+    knapp.closest("details").open = false;
+    // En oppgave som alt ligger fram i tid, kan også flyttes til i dag
+    const iMorgen = R.leggTilDager(R.iDag(), 1), senere = o.dato > R.iDag(), valgt = senere ? o.dato : iMorgen;
+    flytting = { id: o.id, navn: o.navn, tidligst: senere ? R.iDag() : iMorgen };
+    tegnDatovelger({ valgt, maaned: valgt.slice(0, 8) + "01" });
+    datoboks.showModal();
+  },
+  datoMaaned: (id) => tegnDatovelger({ maaned: id }),
+  datoDag: (id) => tegnDatovelger({ valgt: id }),
+  lukkDato: () => datoboks.close(),
+  lagreDato: () => {
+    const { id, navn, valgt } = flytting;
+    datoboks.close();
+    return lagreMedAngre(valgt === R.iDag() ? `${navn} er flyttet til i dag.` : `${navn} kommer ${R.langDato(valgt)}.`, (d) => { finn(d.oppgaver, id).dato = valgt; });
   },
   slett: (id) => {
     const o = finn(data.oppgaver, id);
