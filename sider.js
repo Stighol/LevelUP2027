@@ -44,7 +44,7 @@ const oppfolgingsfelt = (o) => `<details class="oppfolging" ${hvis(o, "open")}><
 
 // ---------- I dag ----------
 
-export function idag(data, { installer, foer }) {
+export function idag(data, { installer, foer, visAlle }) {
   const dag = R.iDag(), total = sum(data.fullfort), n = R.finnNivaa(total);
   const gjort = new Set(data.fullfort.map((f) => f.oppgaveId));
   // Det som gjenstår står øverst. Fullførte ligger nederst, med den siste du fullførte øverst av dem
@@ -55,7 +55,12 @@ export function idag(data, { installer, foer }) {
     ...synlige.filter((o) => !gjort.has(o.id)),
     ...synlige.filter((o) => gjort.has(o.id)).sort((a, b) => naarFullfort(b) - naarFullfort(a)),
   ];
-  const senere = data.oppgaver.filter((o) => !o.skjult && o.dato > dag).sort((a, b) => (a.dato < b.dato ? -1 : 1));
+  const grense = R.leggTilDager(dag, R.DAGER_FORVARSEL), iMorgen = R.leggTilDager(dag, 1);
+  const egne = data.oppgaver.filter((o) => !o.skjult && o.dato > dag), lengerFram = egne.filter((o) => o.dato > grense).length;
+  // Forvarsel om månedlige gjøremål. De lages først på selve dagen, så disse radene er bare til å lese
+  const varsler = data.faste.filter((f) => f.maaned && !data.oppgaver.some((o) => o.fastId === f.id && !gjort.has(o.id)))
+    .map((f) => ({ ...f, dato: R.nesteGang(f, iMorgen), varsel: true })).filter((f) => f.dato <= grense);
+  const senere = [...egne.filter((o) => visAlle || o.dato <= grense), ...varsler].sort((a, b) => (a.dato < b.dato ? -1 : a.dato > b.dato ? 1 : 0));
   const kopiForfalt = R.dagerMellom(data.sisteKopi ?? data.startet, dag) >= R.DAGER_MELLOM_KOPI;
   return {
     topp: `<div class="hus">${tegnHus(n, foer ?? n)}<header><h1>Nivå ${n.nivaa}</h1><p>${n.navn}</p></header></div>`,
@@ -78,9 +83,10 @@ export function idag(data, { installer, foer }) {
         ])}</div>`;
     }).join("") || '<p class="dempet">Ingen oppgaver i dag. Legg til en under.</p>'}
     <button class="lys" style="margin-top: 22px" data-gjor="side" data-id="nyOppgave">Ny oppgave</button>
-    ${hvis(senere.length, `<h2>Kommer senere</h2>${senere.map((o) => `<div class="oppgave">
-      <div class="navn">${trygg(o.navn)}<small>${stor(R.langDato(o.dato))}${hvis(o.dato.slice(0, 4) !== dag.slice(0, 4), ` ${o.dato.slice(0, 4)}`)}, +${o.xp} XP</small>${etterpaa(o)}</div>
-      ${prikker(o.navn, [["hentTilIDag", o.id, "Flytt til i dag"], ["velgDato", o.id, "Endre dato"], ["slett", o.id, "Slett", true]])}</div>`).join("")}`)}`,
+    ${hvis(senere.length || lengerFram, () => `<h2>Kommer senere</h2>${senere.map((o) => `<div class="oppgave">
+      <div class="navn">${trygg(o.navn)}<small>${stor(R.langDatoAar(o.dato))}, +${o.xp} XP</small>${etterpaa(o)}</div>
+      ${hvis(!o.varsel, () => prikker(o.navn, [["hentTilIDag", o.id, "Flytt til i dag"], ["velgDato", o.id, "Endre dato"], ["slett", o.id, "Slett", true]]))}</div>`).join("") || `<p class="dempet">Ingenting de neste ${R.DAGER_FORVARSEL} dagene.</p>`}
+    ${hvis(lengerFram, `<button class="lys" style="margin-top: 16px" data-gjor="visSenere">${visAlle ? `Vis bare de neste ${R.DAGER_FORVARSEL} dagene` : `Vis ${lengerFram} til lenger fram`}</button>`)}`)}`,
   };
 }
 

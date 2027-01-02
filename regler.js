@@ -19,6 +19,7 @@ export const SISTE_NIVAA = "Røyk fra pipa";
 export const NY_DAG_KLOKKA = 4;
 export const XP_FOR_MAALING = 10;
 export const DAGER_MELLOM_KOPI = 7;
+export const DAGER_FORVARSEL = 7; // så lenge før vises en oppgave under «Kommer senere»
 
 // "maal" er for målinger der du kan sette deg et mål i innstillingene
 export const MAALINGER = [

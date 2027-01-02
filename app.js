@@ -85,6 +85,7 @@ const knapper = {
   dato: (id) => { visning.valgt = id; tegn(); },
   fane: (id) => { Object.assign(visning, { fane: id, endrerMaaling: null, visAlle: false }); tegn(); },
 
+  visSenere: () => { visning.visAlle = !visning.visAlle; tegn(); },
   visAlleMaalinger: () => { visning.visAlle = true; tegn(); },
   rettMaaling: (dato) => { visning.endrerMaaling = dato; tegn(); $("nyverdi").select(); },
   avbrytRett: () => { visning.endrerMaaling = null; tegn(); },
