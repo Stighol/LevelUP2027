@@ -137,10 +137,7 @@ button { height: 44px; padding: 0 14px; border: 0; border-radius: 8px; backgroun
 .valg .slett { color: var(--rod); }
 
 /* Ny oppgave */
-.ny { margin-top: 22px; }
-.ny > summary { height: 52px; border: 1.5px solid var(--gronn); border-radius: 8px; color: var(--gronn); font-weight: 600; line-height: 49px; text-align: center; list-style: none; cursor: pointer; }
-.ny > summary::-webkit-details-marker { display: none; }
-.ny form { margin-top: 12px; padding: 20px; background: var(--lysgronn); border-radius: 12px; }
+.ny form { margin-top: 4px; padding: 20px; background: var(--lysgronn); border-radius: 12px; }
 .ny label.felt { display: block; font-weight: 600; }
 .ny input:is([type=text], [type=date]) { -webkit-appearance: none; appearance: none; min-width: 0; text-align: left; width: 100%; height: 48px; margin: 8px 0 18px; padding: 0 14px; border: 1.5px solid var(--feltkant); border-radius: 8px; background: var(--felt); color: inherit; font: inherit; }
 fieldset { margin: 0 0 18px; padding: 0; border: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -265,7 +262,7 @@ button.fare { border-color: var(--rod); color: var(--rod); }
 .bryter + .bryter { margin-top: -19px; }
 
 /* Statistikk */
-.tilbake { margin-left: -14px; background: none; color: var(--gronn); }
+.tilbake { margin: -12px 0 0 -14px; background: none; color: var(--gronn); }
 .tabell { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .tabell th, .tabell td { padding: 11px 0; border-bottom: 1px solid var(--linje); text-align: left; overflow-wrap: anywhere; }
 .tabell thead th { color: var(--dempet); font-size: 15px; font-weight: 500; }

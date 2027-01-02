@@ -122,7 +122,7 @@ const knapper = {
 
   hentTilIDag: (id) => lagre((d) => { finn(d.oppgaver, id).dato = R.iDag(); }),
 
-  endreFast: (id) => { visning.endrer = Number(id); tegn(); $("skjema").scrollIntoView(); },
+  endreFast: (id) => { Object.assign(visning, { side: "fastSkjema", endrer: Number(id) }); tegn({ tilTopps: true }); },
   slettFast: (id) => {
     const f = finn(data.faste, id);
     return f && lagreMedAngre(`${f.navn} er slettet for godt.`, (d) => {
@@ -179,8 +179,10 @@ const skjema = {
     const valgt = f.get("dato"), dato = valgt > R.iDag() ? valgt : R.iDag();
     const oppfolging = lesOppfolging(f);
     if (oppfolging === false) return;
+    visning.side = "idag"; // tilbake til lista
     await lagre((d) => { d.oppgaver.push({ id: d.nesteId++, navn, xp: s.xp, dato, fastId: null, skjult: false, oppfolging, etterId: null }); });
-    if (dato > R.iDag()) beskjed(`${navn} kommer ${R.langDato(dato)}.`);
+    $("innhold").parentElement.scrollTop = 0;
+    beskjed(dato > R.iDag() ? `${navn} kommer ${R.langDato(dato)}.` : `${navn} er lagt til.`);
   },
 
   fast: async (f) => {
@@ -189,7 +191,7 @@ const skjema = {
     const oppfolging = lesOppfolging(f);
     if (oppfolging === false) return;
     const id = visning.endrer;
-    visning.endrer = null;
+    Object.assign(visning, { side: "faste", endrer: null }); // tilbake til lista
     await lagre((d) => {
       const fast = finn(d.faste, id);
       if (!fast) { d.faste.push({ id: d.nesteId++, navn, xp: s.xp, dager, oppfolging }); return; }
@@ -197,6 +199,7 @@ const skjema = {
       // Dagens utgave lages på nytt, hvis den ikke er fullført eller hoppet over
       d.oppgaver = d.oppgaver.filter((o) => o.fastId !== id || o.skjult || erFullfort(d, o.id));
     });
+    $("innhold").parentElement.scrollTop = 0;
     beskjed("Lagret.");
   },
 

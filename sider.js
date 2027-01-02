@@ -16,8 +16,9 @@ const TEGNINGER = {
   faste: ["Faste", "M4 11 V9.5 A3.5 3.5 0 0 1 7.5 6 H19 M16 3 L19 6 L16 9 M20 13 V14.5 A3.5 3.5 0 0 1 16.5 18 H5 M8 15 L5 18 L8 21"],
   innstillinger: ["Innstillinger", "M4 7 H11 M17 7 H20 M4 17 H7 M13 17 H20 M14 4.5 V9.5 M10 14.5 V19.5"],
 };
+const UNDERSIDER = { statistikk: "kalender", nyOppgave: "idag", fastSkjema: "faste" }; // hvilket menyvalg som lyser
 export const meny = (side, data) => Object.entries(TEGNINGER).filter(([id]) => id !== "maal" || R.aktiveMaalinger(data).length).map(([id, [navn, d]]) =>
-  `<button data-gjor="side" data-id="${id}" ${hvis(id === side || (id === "kalender" && side === "statistikk"), 'aria-current="page"')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${navn}</button>`).join("");
+  `<button data-gjor="side" data-id="${id}" ${hvis(id === (UNDERSIDER[side] ?? side), 'aria-current="page"')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${navn}</button>`).join("");
 
 const prikker = (navn, valg) => `<details class="mer" name="mer">
   <summary aria-label="Flere valg for ${trygg(navn)}">…</summary>
@@ -74,20 +75,29 @@ export function idag(data, { installer, foer }) {
           o.fastId ? ["slettFast", o.fastId, "Slett for godt", true] : ["slett", o.id, "Slett", true],
         ])}</div>`;
     }).join("") || '<p class="dempet">Ingen oppgaver i dag. Legg til en under.</p>'}
-    <details class="ny"><summary>Ny oppgave</summary>
-      <form data-skjema="oppgave">
-        <label class="felt" for="navn">Hva skal du gjøre?</label>
-        <input type="text" id="navn" name="navn" maxlength="200" autocomplete="off" placeholder="For eksempel vaske bilen" required>
-        <label class="felt" for="dato">Når?</label>
-        <input type="date" id="dato" name="dato" value="${dag}" min="${dag}" required>
-        ${storrelser("middels")}
-        ${oppfolgingsfelt()}
-        <button>Legg til</button>
-      </form>
-    </details>
+    <button class="lys" style="margin-top: 22px" data-gjor="side" data-id="nyOppgave">Ny oppgave</button>
     ${hvis(senere.length, `<h2>Kommer senere</h2>${senere.map((o) => `<div class="oppgave">
       <div class="navn">${trygg(o.navn)}<small>${stor(R.langDato(o.dato))}${hvis(o.dato.slice(0, 4) !== dag.slice(0, 4), ` ${o.dato.slice(0, 4)}`)}, +${o.xp} XP</small>${etterpaa(o)}</div>
       ${prikker(o.navn, [["hentTilIDag", o.id, "Flytt til i dag"], ["slett", o.id, "Slett", true]])}</div>`).join("")}`)}`,
+  };
+}
+
+// ---------- Ny oppgave (åpnes fra I dag) ----------
+
+export function nyOppgave() {
+  const dag = R.iDag();
+  return {
+    topp: tittel("Ny oppgave"),
+    innhold: `<button class="tilbake" data-gjor="side" data-id="idag">‹ I dag</button>
+    <div class="ny"><form data-skjema="oppgave">
+      <label class="felt" for="navn">Hva skal du gjøre?</label>
+      <input type="text" id="navn" name="navn" maxlength="200" autocomplete="off" placeholder="For eksempel vaske bilen" required>
+      <label class="felt" for="dato">Når?</label>
+      <input type="date" id="dato" name="dato" value="${dag}" min="${dag}" required>
+      ${storrelser("middels")}
+      ${oppfolgingsfelt()}
+      <button>Legg til</button>
+    </form></div>`,
   };
 }
 
@@ -208,26 +218,33 @@ function graf(punkter, type, maal) {
 
 // ---------- Faste ----------
 
-export function faste(data, { endrer }) {
-  const f = data.faste.find((x) => x.id === endrer);
-  const storrelse = R.STORRELSER.find((s) => s.xp === f?.xp)?.id ?? "middels";
+export function faste(data) {
   return {
     topp: tittel("Faste gjøremål"),
     innhold: `<p style="margin: 0">Disse kommer av seg selv i dagens liste på dagene du velger.</p>
+    <button class="lys" style="margin-top: 16px" data-gjor="side" data-id="fastSkjema">Nytt fast gjøremål</button>
     <h2>Gjøremål</h2>
     ${data.faste.map((x) => `<div class="oppgave"><div class="navn">${trygg(x.navn)}<small>+${x.xp} XP, ${R.dagerSomTekst(x.dager)}</small>${etterpaa(x)}</div>
-      ${prikker(x.navn, [["endreFast", x.id, "Endre"], ["slettFast", x.id, "Slett for godt", true]])}</div>`).join("") || '<p class="dempet">Ingen faste gjøremål ennå.</p>'}
-    <details class="ny" id="skjema" ${hvis(f, "open")}><summary>${f ? "Endre gjøremål" : "Nytt fast gjøremål"}</summary>
-      <form data-skjema="fast">
-        <label class="felt" for="navn">Hva skal du gjøre?</label>
-        <input type="text" id="navn" name="navn" maxlength="200" autocomplete="off" value="${trygg(f?.navn)}" placeholder="For eksempel ta ut søpla" required>
-        <fieldset class="dager"><legend>Hvilke dager?</legend>
-          ${R.UKEDAGER.map((u, i) => `<label class="dag"><input type="checkbox" name="dager" value="${i}" aria-label="${u}" ${hvis(f?.dager.includes(i), "checked")}><span>${stor(u.slice(0, 2))}</span></label>`).join("")}
-        </fieldset>
-        <div class="snarvei"><button type="button" data-gjor="velgDager" data-id="01234">Mandag til fredag</button><button type="button" data-gjor="velgDager" data-id="0123456">Hver dag</button></div>
-        ${storrelser(storrelse)}${oppfolgingsfelt(f?.oppfolging)}<button>${f ? "Lagre endringer" : "Legg til"}</button>
-      </form>
-    </details>`,
+      ${prikker(x.navn, [["endreFast", x.id, "Endre"], ["slettFast", x.id, "Slett for godt", true]])}</div>`).join("") || '<p class="dempet">Ingen faste gjøremål ennå.</p>'}`,
+  };
+}
+
+// Nytt fast gjøremål, eller endre et som finnes (åpnes fra Faste)
+export function fastSkjema(data, { endrer }) {
+  const f = data.faste.find((x) => x.id === endrer);
+  const storrelse = R.STORRELSER.find((s) => s.xp === f?.xp)?.id ?? "middels";
+  return {
+    topp: tittel(f ? "Endre gjøremål" : "Nytt gjøremål"),
+    innhold: `<button class="tilbake" data-gjor="side" data-id="faste">‹ Faste</button>
+    <div class="ny"><form data-skjema="fast">
+      <label class="felt" for="navn">Hva skal du gjøre?</label>
+      <input type="text" id="navn" name="navn" maxlength="200" autocomplete="off" value="${trygg(f?.navn)}" placeholder="For eksempel ta ut søpla" required>
+      <fieldset class="dager"><legend>Hvilke dager?</legend>
+        ${R.UKEDAGER.map((u, i) => `<label class="dag"><input type="checkbox" name="dager" value="${i}" aria-label="${u}" ${hvis(f?.dager.includes(i), "checked")}><span>${stor(u.slice(0, 2))}</span></label>`).join("")}
+      </fieldset>
+      <div class="snarvei"><button type="button" data-gjor="velgDager" data-id="01234">Mandag til fredag</button><button type="button" data-gjor="velgDager" data-id="0123456">Hver dag</button></div>
+      ${storrelser(storrelse)}${oppfolgingsfelt(f?.oppfolging)}<button>${f ? "Lagre endringer" : "Legg til"}</button>
+    </form></div>`,
   };
 }
 
