@@ -198,10 +198,10 @@ function graf(punkter, type, maal) {
   const endring = siste.v - forste.v, tegn = endring > 0.04 ? "+" : endring < -0.04 ? "−" : "";
   return `<div class="siste"><b>${R.visTall(siste.v)} ${type.enhet}</b>${hvis(dager, `<span class="dempet">${tegn}${R.visTall(Math.abs(endring))} ${type.enhet} siden ${R.kortDato(forste.dato)}</span>`)}</div>
   <svg class="graf" viewBox="0 0 342 170" role="img" aria-label="${type.navn} over tid, siste måling ${R.visTall(siste.v)} ${type.enhet}">
-    ${[lav, (lav + hoy) / 2, hoy].map((v) => `<line x1="40" x2="338" y1="${y(v)}" y2="${y(v)}" stroke="#d9ddd3"/><text x="32" y="${y(v) + 4.5}" text-anchor="end">${String(v).replace(".", ",")}</text>`).join("")}
-    ${hvis(maal, `<line x1="40" x2="338" y1="${y(maal)}" y2="${y(maal)}" stroke="#93483a" stroke-width="1.5" stroke-dasharray="5 4"/><text x="338" y="${y(maal) - 6}" text-anchor="end" style="fill: #93483a">${type.maalnavn}</text>`)}
-    <polyline points="${punkter.map((p) => `${x(p)},${y(p.v)}`).join(" ")}" fill="none" stroke="#3f6350" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-    ${punkter.map((p) => `<circle cx="${x(p)}" cy="${y(p.v)}" r="${p === siste ? 5.5 : 3}" fill="#3f6350"/>`).join("")}
+    ${[lav, (lav + hoy) / 2, hoy].map((v) => `<line x1="40" x2="338" y1="${y(v)}" y2="${y(v)}" stroke="var(--linje)"/><text x="32" y="${y(v) + 4.5}" text-anchor="end">${String(v).replace(".", ",")}</text>`).join("")}
+    ${hvis(maal, `<line x1="40" x2="338" y1="${y(maal)}" y2="${y(maal)}" stroke="var(--maallinje)" stroke-width="1.5" stroke-dasharray="5 4"/><text x="338" y="${y(maal) - 6}" text-anchor="end" style="fill: var(--maallinje)">${type.maalnavn}</text>`)}
+    <polyline points="${punkter.map((p) => `${x(p)},${y(p.v)}`).join(" ")}" fill="none" stroke="var(--gronn)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    ${punkter.map((p) => `<circle cx="${x(p)}" cy="${y(p.v)}" r="${p === siste ? 5.5 : 3}" fill="var(--gronn)"/>`).join("")}
     ${hvis(dager, `<text x="40" y="164">${R.kortDato(forste.dato)}</text>`)}<text x="338" y="164" text-anchor="end">${R.kortDato(siste.dato)}</text>
   </svg>`;
 }
@@ -237,7 +237,8 @@ export function innstillinger(data) {
   const i = data.innstillinger, medMaal = R.aktiveMaalinger(data).filter((m) => m.maal);
   return {
     topp: tittel("Innstillinger"),
-    innhold: `<form data-skjema="innstillinger" class="innstillinger">
+    innhold: `<div class="innstillinger"><label class="bryter"><span>Mørkt tema<small>Lukk appen og åpne den igjen etter et bytte, så får klokka øverst også riktig farge.</small></span><input type="checkbox" role="switch" id="tema" ${hvis(document.documentElement.dataset.tema === "morkt", "checked")}></label></div>
+    <form data-skjema="innstillinger" class="innstillinger">
       <label class="bryter"><span>Lyder<small>Når du fullfører noe eller når et nytt nivå.</small></span><input type="checkbox" name="lyd" ${hvis(i.lyd !== false, "checked")}></label>
       <label class="bryter"><span>Effekter<small>Konfetti, XP som svever og deler som faller på plass.</small></span><input type="checkbox" name="effekter" ${hvis(i.effekter !== false, "checked")}></label>
       <h2>Målinger</h2>

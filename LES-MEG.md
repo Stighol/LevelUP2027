@@ -10,7 +10,8 @@ Alt kjører på telefonen. Ingen server, ingen innlogging, og dataene forlater a
 | `lager.js` | Databasen på telefonen |
 | `moro.js` | Lyder og effekter. Volumet står øverst. |
 | `app.js` | Hva som skjer når du trykker |
-| `style.css` | Farger og utseende |
+| `style.css` | Farger og utseende. Lyst og mørkt tema står øverst, også fargene på huset. |
+| `tema.js` | Husker om du bruker lyst eller mørkt tema |
 | `sw.js` | Gjør at appen virker uten nett. Ny fil i appen? Legg den til i lista her. |
 
 ## Varsle om en oppdatering

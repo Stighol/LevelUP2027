@@ -4,7 +4,7 @@
 const LAGER = "levelup-filer";
 const FILER = [
   "./", "style.css", "manifest.webmanifest", "ikon-180.png", "ikon-192.png", "ikon-512.png",
-  "app.js", "sider.js", "hus.js", "regler.js", "lager.js", "moro.js", "varsel.json",
+  "app.js", "sider.js", "hus.js", "regler.js", "lager.js", "moro.js", "tema.js", "varsel.json",
 ];
 
 self.addEventListener("install", (e) => {

@@ -145,6 +145,7 @@ const knapper = {
   slettAlt: async () => {
     if (!confirm("Slette alle oppgaver, XP og målinger? Dette kan ikke angres.")) return;
     visning.side = "idag";
+    byttTema("lyst");
     await lagre(() => tomtLager());
     beskjed("Alle dataene dine er slettet.");
   },
@@ -291,6 +292,13 @@ async function sjekkVarsel() {
   $("varsel").showModal();
 }
 
+// ---------- Tema ----------
+
+function byttTema(tema) {
+  settTema(tema); // fra tema.js
+  try { localStorage.setItem(TEMA_NOKKEL, tema); } catch { beskjed("Klarte ikke å huske valget."); }
+}
+
 // ---------- Hjelp til å installere ----------
 
 function installeringshjelp() {
@@ -317,6 +325,7 @@ document.addEventListener("submit", (e) => {
   skjema[e.target.dataset.skjema]?.(new FormData(e.target)).catch(visFeil);
 });
 document.addEventListener("change", (e) => {
+  if (e.target.id === "tema") byttTema(e.target.checked ? "morkt" : "lyst"); // virker med en gang, uten «Lagre»
   if (e.target.id === "kopifil" && e.target.files[0]) leggInnKopi(e.target.files[0]).catch(visFeil).finally(() => { e.target.value = ""; });
 });
 
